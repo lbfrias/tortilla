@@ -552,7 +552,7 @@ Key configurations:
 
 ### ⚠️ Containerized Development
 
-**All development should be done using Docker containers.** Do not run `npm install` or `npm` commands directly on your host machine.
+**It is highly encouraged that all development be done using containers.** Avoid running `npm install` or `npm` commands directly on your host machine.
 
 ```bash
 # Start development environment
@@ -573,7 +573,7 @@ docker compose logs -f frontend
 
 ### Prerequisites
 
-- Docker Desktop (includes Docker Compose)
+- Docker (includes Docker Compose)
 - That's it! No Node.js installation needed.
 
 ### Modifying Code
