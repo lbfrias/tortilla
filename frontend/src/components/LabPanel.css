@@ -1,0 +1,317 @@
+.lab-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+}
+
+.lab-panel-header {
+  padding: 1rem;
+  background-color: var(--color-bg-secondary);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.lab-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.lab-info h2 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.lab-progress {
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.task-selector {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.task-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.task-dot:hover {
+  border-color: var(--color-accent);
+  color: var(--color-text-primary);
+}
+
+.task-dot.active {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: white;
+}
+
+.task-dot.passed {
+  border-color: var(--color-success-dark);
+  background-color: var(--color-success-dark);
+  color: var(--color-success-light);
+}
+
+.task-dot.failed {
+  border-color: var(--color-error);
+  background-color: var(--color-error);
+  color: white;
+}
+
+.lab-panel-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.task-header h3 {
+  font-size: 1rem;
+  color: var(--color-accent);
+  margin: 0 0 1rem 0;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--color-border);
+  font-family: var(--font-display);
+}
+
+.task-instructions {
+  font-size: 0.9rem;
+  line-height: 1.6;
+  font-family: var(--font-body);
+}
+
+.task-instructions h2 {
+  font-size: 1.1rem;
+  color: var(--color-text-primary);
+  margin: 1.5rem 0 0.75rem 0;
+  font-family: var(--font-display);
+}
+
+.task-instructions h3 {
+  font-size: 1rem;
+  color: #ccc;
+  margin: 1.25rem 0 0.5rem 0;
+  font-family: var(--font-display);
+}
+
+.task-instructions p {
+  margin: 0.75rem 0;
+}
+
+.task-instructions ul,
+.task-instructions ol {
+  margin: 0.75rem 0;
+  padding-left: 1.5rem;
+}
+
+.task-instructions li {
+  margin: 0.25rem 0;
+}
+
+.inline-code {
+  background-color: var(--color-bg-secondary);
+  padding: 0.15rem 0.4rem;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+.code-block {
+  position: relative;
+  margin: 1rem 0;
+}
+
+.code-block pre {
+  background-color: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 1rem;
+  overflow-x: auto;
+}
+
+.code-block code {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--color-text-primary);
+}
+
+.copy-button {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.7rem;
+  background-color: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: 4px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  font-family: var(--font-body);
+}
+
+.code-block:hover .copy-button {
+  opacity: 1;
+}
+
+.copy-button:hover {
+  background-color: var(--color-border);
+  color: var(--color-text-primary);
+}
+
+.task-hints {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.hints-toggle {
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0;
+  font-family: var(--font-body);
+}
+
+.hints-toggle:hover {
+  color: var(--color-text-primary);
+}
+
+.hints-content {
+  margin-top: 0.75rem;
+}
+
+.hint {
+  background-color: var(--color-bg-secondary);
+  padding: 0.75rem;
+  border-radius: 4px;
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.hint-number {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.reveal-hint-button {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.8rem;
+  background-color: var(--color-border);
+  border: none;
+  border-radius: 4px;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  font-family: var(--font-body);
+}
+
+.reveal-hint-button:hover {
+  background-color: var(--color-bg-secondary);
+}
+
+.lab-panel-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  background-color: var(--color-bg-secondary);
+  border-top: 1px solid var(--color-border);
+}
+
+.nav-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.nav-button {
+  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+  background-color: var(--color-border);
+  border: none;
+  border-radius: 4px;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  font-family: var(--font-body);
+}
+
+.nav-button:hover:not(:disabled) {
+  background-color: var(--color-bg-secondary);
+}
+
+.nav-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.validate-button {
+  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+  background-color: var(--color-accent);
+  border: none;
+  border-radius: 4px;
+  color: white;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: var(--font-body);
+  min-width: 120px;
+}
+
+.validate-button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.validate-button:disabled {
+  cursor: not-allowed;
+}
+
+.validate-button.validating {
+  background-color: var(--color-secondary);
+  animation: pulse 1s infinite;
+}
+
+.validate-button.passed {
+  background-color: var(--color-success-dark);
+  color: var(--color-success-light);
+  animation: successPop 0.3s ease;
+}
+
+.validate-button.failed {
+  background-color: var(--color-error);
+  color: white;
+  animation: shake 0.4s ease;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+@keyframes successPop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}

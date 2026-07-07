@@ -1,0 +1,24 @@
+# Test configuration for Tortilla
+# Usage:
+#   Run tests once:     docker compose -f docker-compose.test.yml run --rm frontend npm run test:run
+#   Run tests (watch):  docker compose -f docker-compose.test.yml run --rm frontend npm test
+#   Run with coverage:  docker compose -f docker-compose.test.yml run --rm frontend npm run test:coverage
+
+name: tortilla-test
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    environment:
+      CI: "true"
+      NODE_ENV: test
+    volumes:
+      - ./frontend:/app
+      - test_node_modules:/app/node_modules
+    working_dir: /app
+    command: ["sh", "-c", "npm install && npm run test:run"]
+
+volumes:
+  test_node_modules:

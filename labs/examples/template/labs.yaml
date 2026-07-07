@@ -1,0 +1,81 @@
+# Lab Pack Template
+#
+# Copy this file and customize for your own lab pack.
+# YAML is preferred over JSON for better readability with multi-line markdown.
+
+id: my-lab-pack
+name: My Lab Pack
+version: "1.0.0"
+description: Description of this lab pack
+
+labs:
+  - id: lab-1
+    title: Lab Title
+    description: A brief description of this lab
+    estimatedMinutes: 15
+    useRealValidation: true  # true = SSH validation, false = mock (always passes)
+    tasks:
+      - id: task-1
+        title: Task Title
+        instructions: |
+          ## Task Instructions
+
+          Add your task instructions here using **Markdown** formatting.
+
+          ### Example Command
+
+          ```bash
+          echo "Hello World"
+          ```
+
+          ### Tips
+
+          - Use code blocks for commands
+          - Use tables for reference
+          - Use headers to organize content
+        hints:
+          - First hint for when users are stuck
+          - Second hint with more detail
+        validation:
+          command: echo PASS
+          expectedOutput: PASS
+
+      - id: task-2
+        title: Another Task
+        instructions: |
+          ## Second Task
+
+          This is another task in the same lab.
+
+          ### Your Task
+
+          Do something and then validate:
+
+          ```bash
+          touch ~/myfile.txt
+          ```
+        hints:
+          - Use `touch` to create empty files
+        validation:
+          command: test -f ~/myfile.txt && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+  - id: lab-2
+    title: Second Lab
+    description: Another lab in this pack
+    estimatedMinutes: 10
+    useRealValidation: false
+    tasks:
+      - id: intro
+        title: Introduction
+        instructions: |
+          ## Welcome
+
+          This lab uses mock validation (useRealValidation: false).
+          
+          Click **Validate** to continue.
+        hints:
+          - Just click Validate!
+        validation:
+          command: echo done
+          expectedOutput: done

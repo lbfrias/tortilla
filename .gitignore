@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+
+# Environment files (contain secrets)
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# =============================================================================
+# Branding directories
+# =============================================================================
+# Custom branding folders are gitignored to prevent accidental
+# commits of personal logos, fonts, or configurations.
+#
+# Structure:
+#   branding/README.md       <- TRACKED (documentation)
+#   branding/.gitkeep        <- TRACKED (keeps directory)
+#   branding/examples/       <- TRACKED (templates)
+#   branding/<custom>/      <- IGNORED (your customizations)
+#
+# The pattern below ignores all subdirectories except 'examples/'
+branding/*/
+!branding/examples/

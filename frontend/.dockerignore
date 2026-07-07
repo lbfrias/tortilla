@@ -1,0 +1,58 @@
+# ===========================================
+# Frontend Docker Ignore File
+# ===========================================
+# Files and directories excluded from Docker build context
+# to reduce image size and avoid copying unnecessary files.
+
+# -------------------------------------------
+# Testing
+# -------------------------------------------
+# Test files and directories
+tests/
+coverage/
+*.test.ts
+*.test.tsx
+vitest.config.ts
+
+# -------------------------------------------
+# Dependencies
+# -------------------------------------------
+# Node modules are installed fresh in the container
+node_modules/
+
+# -------------------------------------------
+# Version Control
+# -------------------------------------------
+.git/
+.gitignore
+
+# -------------------------------------------
+# Documentation
+# -------------------------------------------
+*.md
+LICENSE
+
+# -------------------------------------------
+# Environment Files
+# -------------------------------------------
+# Local environment overrides (sensitive data)
+.env*.local
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# -------------------------------------------
+# IDE / Editor
+# -------------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# -------------------------------------------
+# OS Files
+# -------------------------------------------
+.DS_Store
+Thumbs.db

@@ -1,0 +1,33 @@
+/* Custom Styles
+ * 
+ * This file is loaded via VITE_CUSTOM_CSS environment variable.
+ * Use it for:
+ *   - @font-face declarations for custom fonts
+ *   - CSS variable overrides for advanced theming
+ */
+
+/* -------- Custom Fonts -------- */
+/* 
+@font-face {
+  font-family: 'My Brand Font';
+  src: url('/fonts/my-font-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+*/
+
+/* -------- Theme Overrides -------- */
+/* Override any CSS variables from theme.css. Examples:
+
+:root {
+  --color-bg-primary: #1a1a2e;
+  --color-bg-secondary: #16213e;
+  --color-text-primary: #eaeaea;
+}
+
+[data-theme="light"] {
+  --color-bg-primary: #f5f5f5;
+  --color-text-primary: #1a1a1a;
+}
+*/

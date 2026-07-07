@@ -1,0 +1,79 @@
+# Tortilla
+# The ultimate learning shell, paired perfectly with Guacamole
+# Usage: docker compose up -d
+# Frontend: http://localhost:3000
+
+name: tortilla
+
+services:
+  postgres:
+    image: postgres:15.18-alpine
+    environment:
+      POSTGRES_DB: guacamole_db
+      POSTGRES_USER: guacamole_user
+      POSTGRES_PASSWORD: guacamole_pass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./test-ssh-target/initdb.sql:/docker-entrypoint-initdb.d/initdb.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U guacamole_user -d guacamole_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  guacd:
+    image: guacamole/guacd:1.5.5
+    platform: linux/amd64
+    restart: unless-stopped
+
+  guacamole:
+    image: guacamole/guacamole:1.5.5
+    restart: unless-stopped
+    platform: linux/amd64
+    ports:
+      - "8080:8080"
+    environment:
+      POSTGRESQL_HOSTNAME: postgres
+      POSTGRESQL_DATABASE: guacamole_db
+      POSTGRESQL_USER: guacamole_user
+      POSTGRESQL_PASSWORD: guacamole_pass
+      GUACD_HOSTNAME: guacd
+      GUACD_PORT: 4822
+    depends_on:
+      postgres:
+        condition: service_healthy
+      guacd:
+        condition: service_started
+
+  test-ssh:
+    build:
+      context: ./test-ssh-target
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    hostname: test-server
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      # Customization - see README.md for all options
+      VITE_LABS_URL: ""
+      VITE_APP_NAME: "Tortilla"
+      VITE_ORG_NAME: ""
+      VITE_PRIMARY_COLOR: "#0891B2"
+      VITE_LOGO_URL: "/images/logo.svg"
+      VITE_LOGO_WHITE_URL: "/images/logo-white.svg"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    working_dir: /app
+    command: ["sh", "-c", "npm install && npm run dev -- --host"]
+    depends_on:
+      - guacamole
+
+volumes:
+  postgres_data:
+  frontend_node_modules:
