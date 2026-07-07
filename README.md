@@ -685,4 +685,3 @@ MIT License - See [LICENSE](./LICENSE) for details.
 - [Apache Guacamole Documentation](https://guacamole.apache.org/doc/gug/)
 - [Guacamole REST API](https://guacamole.apache.org/doc/gug/guacamole-rest-api.html)
 - [guacamole-common-js](https://github.com/apache/guacamole-client/tree/main/guacamole-common-js)
-
