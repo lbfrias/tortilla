@@ -182,7 +182,6 @@ The Guacamole terminal component wraps the `guacamole-common-js` library:
 - **Keyboard/Mouse Handling**: Captures input and sends to remote server
 - **Right-click Context Menu**: Copy and Paste operations via clipboard API
 - **Auto-resize**: Debounced resize handling (100ms) for smooth split-pane adjustments
-- **Scaled Display**: 40% scale (`SCALE = 0.4`) for smaller terminal font
 
 ### LabPanel.tsx
 The lab instructions panel with interactive features:
