@@ -1,0 +1,46 @@
+#cloud-config
+hostname: {{HOSTNAME}}
+
+ssh_pwauth: true
+
+users:
+  - name: student
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    lock_passwd: false
+    plain_text_passwd: student
+    ssh_authorized_keys:
+      - {{SSH_PUBLIC_KEY}}
+
+package_update: true
+packages:
+  - fastfetch
+
+write_files:
+  - path: /etc/fastfetch/logo.txt
+    permissions: '0644'
+    encoding: b64
+    content: {{LOGO_BASE64}}
+  - path: /etc/fastfetch/config.jsonc
+    permissions: '0644'
+    content: |
+      {
+        "logo": { "source": "/etc/fastfetch/logo.txt", "type": "file", "padding": { "left": 2 } },
+        "display": { "separator": " -> " },
+        "modules": [ "title", "separator", "os", "kernel", "uptime", "cpu", "memory", "disk", { "type": "localip", "key": "Local IP (enp0s9)", "showIfaceType": "all", "defaultRouteOnly": false, "name": "enp0s9" } ]
+      }
+  - path: /etc/profile.d/fastfetch.sh
+    permissions: '0755'
+    content: |
+      if command -v fastfetch >/dev/null 2>&1; then
+        fastfetch --config /etc/fastfetch/config.jsonc 2>/dev/null
+        echo ""
+        echo "{{WELCOME_MESSAGE}}"
+        echo ""
+      fi
+
+runcmd:
+  - ip addr add {{IP_ADDRESS}}/24 dev enp0s9 2>/dev/null || true
+  - ip link set enp0s9 up 2>/dev/null || true
+  - echo "" > /etc/motd
+  - rm -f /etc/update-motd.d/*

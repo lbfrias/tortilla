@@ -6,7 +6,7 @@ import { applyBrandingStyles, type BrandingConfig } from '../../src/config/brand
  */
 function createMockConfig(overrides: Partial<BrandingConfig> = {}): BrandingConfig {
   return {
-    appName: 'Lab Platform',
+    appName: 'Tortilla',
     orgName: '',
     primaryColor: '#0891B2',
     primaryColorHover: '#076b87',
@@ -52,7 +52,7 @@ describe('branding configuration', () => {
     it('has default app name', async () => {
       const { branding } = await import('../../src/config/branding');
       
-      expect(branding.appName).toBe('Lab Platform');
+      expect(branding.appName).toBe('Tortilla');
     });
 
     it('has system font fallbacks for typography', async () => {
@@ -376,12 +376,13 @@ describe('branding configuration', () => {
       }
     });
 
-    it('logo URLs are valid paths', async () => {
+    it('logo URLs are empty by default (OSS mode uses taco emoji)', async () => {
       const { branding } = await import('../../src/config/branding');
 
-      expect(branding.logoUrl).toMatch(/^[/a-zA-Z0-9._-]+$/);
-      expect(branding.logoWhiteUrl).toMatch(/^[/a-zA-Z0-9._-]+$/);
-      expect(branding.faviconUrl).toMatch(/^[/a-zA-Z0-9._-]+$/);
+      // In OSS mode, logos are empty strings (taco emoji is used as fallback in UI)
+      expect(branding.logoUrl).toBe('');
+      expect(branding.logoWhiteUrl).toBe('');
+      expect(branding.faviconUrl).toBe('');
     });
 
     it('color values are valid hex format or overridden', async () => {

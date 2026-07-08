@@ -23,12 +23,14 @@ This document provides AI agents with a comprehensive technical overview of the 
 
 Keep both documents accurate and in sync with the codebase.
 
+Make sure to pass along these instructions to subagents.
+
 ## ⚠️ Development Environment
 
 **Always use containerized environments for development and testing tasks:**
 - Do NOT run local development and test in the host machine
 - Use `docker compose` to run builds and tests
-- Example: `docker compose up -d --build frontend` to rebuild the frontend
+- Example: `docker compose up -d --force-recreate frontend` to apply environment variable changes
 
 ## ⚠️ Testing Requirements
 
@@ -73,9 +75,11 @@ Keep both documents accurate and in sync with the codebase.
 | **Branding Config** | `frontend/src/config/branding.ts` (env vars → CSS variables) |
 | **Styling** | `frontend/src/styles/theme.css` (CSS variables) |
 | **Dev Server** | `docker compose up -d` then http://localhost:3000 |
-| **Rebuild Frontend** | `docker compose up -d --build frontend` |
+| **Restart Frontend** | `docker compose up -d --force-recreate frontend` (for env var changes) |
 | **Run Tests** | `docker compose -f docker-compose.test.yml run --rm frontend npm run test:run` |
 | **Test Files** | `frontend/tests/` (excluded from prod image via `.dockerignore`) |
+| **VM Target** | `./run.sh vm-up` creates VirtualBox VMs for multi-node labs |
+| **VM Config** | `targets/vm/config.sh` (VM count, CPU, memory, disk) |
 
 ---
 
@@ -94,16 +98,16 @@ Browser ──► React Frontend (:3000)
          │ guacamole (:8080) ◄─► guacd (:4822)     │
          │      │                    │              │
          │      ▼                    ▼              │
-         │ postgres (:5432)    test-ssh (:22)      │
-         │ (users, conns)      (student lab env)   │
+         │ postgres (:5432)    SSH target (:22)     │
+         │ (users, conns)      (container or VM)   │
          └──────────────────────────────────────────┘
 ```
 
 ### Key Data Flows
 
 1. **Authentication**: `Login.tsx` → `guacamoleService.authenticate()` → Guacamole REST API → token
-2. **Terminal**: `Terminal.tsx` → WebSocket → guacd → SSH → test-ssh container
-3. **Validation**: `LabPanel.tsx` → `/api/validate` (Vite middleware) → SSH → test-ssh → output comparison
+2. **Terminal**: `Terminal.tsx` → WebSocket → guacd → SSH → SSH target (container or VM)
+3. **Validation**: `LabPanel.tsx` → `/api/validate` (Vite middleware) → SSH → SSH target → output comparison
 
 ---
 
@@ -146,8 +150,8 @@ Browser ──► React Frontend (:3000)
 |------|---------|
 | `vite.config.ts` | Vite config + validation API middleware (SSH via ssh2) |
 | `docker-compose.yml` | All services: postgres, guacd, guacamole, test-ssh, frontend |
-| `test-ssh-target/Dockerfile` | Alpine SSH container (user: student/student) |
-| `test-ssh-target/initdb.sql` | Guacamole PostgreSQL schema + default SSH connection |
+| `targets/container/Dockerfile` | Alpine SSH container (user: student/student) |
+| `guacamole/initdb.sql` | Guacamole PostgreSQL schema + default SSH connection |
 
 ---
 
@@ -191,7 +195,7 @@ const [taskValidations, setTaskValidations] = useState<TaskValidationMap>({}); /
 :root {
   /* Brand colors (set dynamically by branding.ts) */
   --color-accent: #FF6200;
-  --color-secondary: #7724FF;
+  --color-secondary: #8B5CF6;
   
   /* Dark Mode (default) */
   --color-bg-primary: #0D0804;
@@ -255,17 +259,17 @@ For organization forks, use `branding/` directory. See `branding/examples/sample
 
 ```bash
 # Load from public folder (relative path)
-VITE_LABS_URL=/labs/cka/labs.json
+VITE_LABS_URL=/labs/cka/labs.yaml
 
 # Load from external URL
-VITE_LABS_URL=https://example.com/labs.json
+VITE_LABS_URL=https://example.com/labs.yaml
 
 # No value = use built-in Getting Started labs
 ```
 
 The loader in `labs.ts`:
 1. Checks `import.meta.env.VITE_LABS_URL`
-2. Fetches JSON (accepts `Lab[]` array or `{ labs: Lab[] }` object)
+2. Fetches YAML or JSON (accepts `Lab[]` array or `{ labs: Lab[] }` object)
 3. Falls back to default labs on error
 
 ### Lab Structure
@@ -307,7 +311,7 @@ useRealValidation === true?
     ├─ YES ─► POST /api/validate {command}
     │              │
     │              ▼
-    │         SSH to test-ssh:22 (user: student)
+    │         SSH to SSH target:22 (user: student)
     │              │
     │              ▼
     │         Execute command, get output
@@ -350,6 +354,84 @@ useEffect(() => {
   window.addEventListener('terminal-contextmenu', handler);
   return () => window.removeEventListener('terminal-contextmenu', handler);
 }, []);
+```
+
+---
+
+## VM Target System
+
+For multi-node labs (e.g., Kubernetes), Tortilla supports VirtualBox VMs as SSH targets.
+
+### Key Files
+
+| File | Purpose |
+|------|---------|
+| `targets/vm/config.sh` | VM configuration (count, CPU, memory, disk, network) |
+| `targets/vm/cloud-init/user-data.template` | Cloud-init config (users, packages, branding) |
+| `targets/vm/scripts/create-vms.sh` | Creates all VMs |
+| `targets/vm/scripts/register-guacamole-connections.sh` | Registers VMs with Guacamole |
+| `docker-compose.vm.yml` | Docker services for VM mode (no test-ssh container) |
+
+### VM Architecture
+
+```
+VMs (VirtualBox):
+  ├── NIC1 (enp0s8): NAT + port forward (localhost:2210-221X → VM:22)
+  └── NIC2 (enp0s9): Internal network (192.168.100.X for VM-to-VM)
+
+Docker (Guacamole):
+  └── Connects to VMs via host.docker.internal:2210-221X
+```
+
+### Configuration Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `VM_COUNT` | `3` | Number of VMs |
+| `VM_CPUS` | `2` | CPUs per VM |
+| `VM_MEMORY_MB` | `2048` | Memory per VM |
+| `VM_DISK_SIZE_MB` | `10240` | Max disk size (dynamically allocated) |
+| `VM_SSH_PORT_START` | `2210` | Starting SSH port |
+| `VM_INTERNAL_IP_PREFIX` | `192.168.100` | Internal network prefix |
+
+### Cloud-Init Template
+
+The `user-data.template` uses placeholders:
+- `{{HOSTNAME}}` - VM hostname (e.g., `tortilla-node-1`)
+- `{{SSH_PUBLIC_KEY}}` - Host's SSH public key for passwordless auth
+- `{{IP_ADDRESS}}` - Internal network IP (e.g., `192.168.100.11`)
+
+### Common VM Tasks
+
+```bash
+# Create VMs and start Tortilla
+./run.sh vm-up
+
+# SSH to a specific VM
+./run.sh vm-ssh 1
+
+# Check VM status
+./run.sh vm-status
+
+# Destroy all VMs
+./run.sh vm-destroy
+
+# Customize VM count/resources
+VM_COUNT=5 VM_MEMORY_MB=4096 ./run.sh vm-up
+```
+
+### Debugging VMs
+
+```bash
+# Check cloud-init logs
+ssh -p 2210 student@localhost
+sudo cat /var/log/cloud-init-output.log
+
+# Check VM networking
+ip addr show enp0s9  # Internal network interface
+
+# Test VM-to-VM communication
+ping 192.168.100.12  # From VM 1 to VM 2
 ```
 
 ---
@@ -462,7 +544,7 @@ docker compose logs -f test-ssh    # SSH container
 
 5. **Custom fonts**: Add to `public/fonts/`, declare in `theme.css`, set via `VITE_FONT_*` env vars.
 
-6. **SSH connection**: Auto-created via `test-ssh-target/initdb.sql` when database initializes. If missing, run `docker compose down -v && docker compose up -d`.
+6. **SSH connection**: Auto-created via `guacamole/initdb.sql` when database initializes. If missing, run `docker compose down -v && docker compose up -d`.
 
 7. **Platform**: Guacamole images require `platform: linux/amd64` in docker-compose for M1/M2 Macs.
 

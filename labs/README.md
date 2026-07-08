@@ -116,12 +116,12 @@ frontend:
 After changing the configuration, restart the frontend:
 
 ```bash
-docker compose up -d --build frontend
+docker compose up -d --force-recreate frontend
 ```
 
 ## Validation Commands
 
-Validation commands are executed via SSH on the `test-ssh` container as the `student` user. Tips:
+Validation commands are executed via SSH on the `test-ssh` container (the default Docker Compose service for the lab target environment) as the `student` user. Tips:
 
 - **Return clear output:** Commands should output a clear pass/fail indicator
 - **Use exact matching:** Output is trimmed and compared exactly to `expectedOutput`

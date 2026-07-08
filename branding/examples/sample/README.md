@@ -15,9 +15,9 @@ Copy this directory to create your own branded version.
    - `public/fonts/` - Custom fonts (optional)
 
 3. Edit `docker-compose.yml`:
-   - Update `VITE_APP_NAME`, `VITE_ORG_NAME`
+   - Update `VITE_APP_NAME`, `VITE_ORG_NAME` environment variables
    - Set `VITE_PRIMARY_COLOR` to your brand color
-   - Update logo paths
+   - Update `VITE_LOGO_URL` and `VITE_LOGO_WHITE_URL` paths
 
 4. Start:
    ```bash
@@ -26,3 +26,11 @@ Copy this directory to create your own branded version.
    ```
 
 5. Access at http://localhost:3001
+
+## Hot Reload
+
+- Code changes in `frontend/src/` are hot-reloaded automatically
+- Environment variable changes require container restart:
+  ```bash
+  docker compose up -d --force-recreate frontend
+  ```

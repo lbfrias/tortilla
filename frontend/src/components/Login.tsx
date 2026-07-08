@@ -19,6 +19,13 @@ export function Login({ onLogin, error, loading }: LoginProps) {
   return (
     <div className="login-container">
       <div className="login-box">
+        <div className="login-logo">
+          {branding.logoUrl ? (
+            <img src={branding.logoUrl} alt={branding.appName} />
+          ) : (
+            <span className="login-logo-emoji">🌮</span>
+          )}
+        </div>
         <h1>{branding.appName}</h1>
         <p className="login-subtitle">Sign in to access your lab</p>
 

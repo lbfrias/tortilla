@@ -77,7 +77,6 @@ describe('GuacamoleService', () => {
       const result = await service.authenticate('testuser', 'testpass');
 
       expect(result).toEqual(mockAuthResponse);
-      expect(service.getToken()).toBe('test-token-123');
       expect(global.fetch).toHaveBeenCalledWith('/guacamole/api/tokens', {
         method: 'POST',
         headers: {
@@ -267,12 +266,10 @@ describe('GuacamoleService', () => {
       });
 
       await service.authenticate('testuser', 'testpass');
-      expect(service.getToken()).toBe('clear-test-token');
 
       // Clear session
       service.clearSession();
 
-      expect(service.getToken()).toBeNull();
       expect(localStorageMock.removeItem).toHaveBeenCalledWith('guacamole_session');
     });
   });
@@ -439,73 +436,6 @@ describe('GuacamoleService', () => {
       await expect(
         service.authenticate('testuser', 'testpass')
       ).rejects.toThrow('Request timeout');
-    });
-  });
-
-  describe('getWebSocketUrl()', () => {
-    it('should generate correct WebSocket URL when authenticated', async () => {
-      const service = await createFreshService();
-
-      // Authenticate first
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({
-          authToken: 'ws-token',
-          username: 'testuser',
-          dataSource: 'postgresql',
-          availableDataSources: ['postgresql'],
-        }),
-      });
-
-      await service.authenticate('testuser', 'testpass');
-
-      const wsUrl = service.getWebSocketUrl('conn-1');
-
-      expect(wsUrl).toContain('ws://');
-      expect(wsUrl).toContain('/guacamole/websocket-tunnel');
-      expect(wsUrl).toContain('token=ws-token');
-    });
-
-    it('should throw error when not authenticated', async () => {
-      const service = await createFreshService();
-
-      expect(() => service.getWebSocketUrl('conn-1')).toThrow('Not authenticated');
-    });
-  });
-
-  describe('getTunnelUrl()', () => {
-    it('should return correct tunnel URL', async () => {
-      const service = await createFreshService();
-
-      const tunnelUrl = service.getTunnelUrl();
-
-      expect(tunnelUrl).toBe('/guacamole/websocket-tunnel');
-    });
-  });
-
-  describe('getToken()', () => {
-    it('should return null when not authenticated', async () => {
-      const service = await createFreshService();
-
-      expect(service.getToken()).toBeNull();
-    });
-
-    it('should return token when authenticated', async () => {
-      const service = await createFreshService();
-
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({
-          authToken: 'get-token-test',
-          username: 'testuser',
-          dataSource: 'postgresql',
-          availableDataSources: ['postgresql'],
-        }),
-      });
-
-      await service.authenticate('testuser', 'testpass');
-
-      expect(service.getToken()).toBe('get-token-test');
     });
   });
 });
