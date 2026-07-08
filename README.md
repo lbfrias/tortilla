@@ -27,6 +27,11 @@ This project provides an interactive lab environment where users can:
 - **Right-click Copy/Paste**: Context menu support in the terminal for clipboard operations
 - **Resizable Split View**: Adjustable layout with double-click to reset to 50/50
 
+### Screenshots
+
+![Sample Lab Exercise](assets/lab.png)
+![Login Page](assets/login.png)
+
 ---
 
 ## Architecture
