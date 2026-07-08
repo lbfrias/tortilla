@@ -113,7 +113,7 @@ VM_COUNT=5 VM_MEMORY_MB=4096 ./run.sh vm-up
 | `VM_CPUS` | `2` | CPUs per VM |
 | `VM_MEMORY_MB` | `2048` | Memory per VM (MB) |
 | `VM_DISK_SIZE_MB` | `10240` | Max disk size per VM (10GB, grows dynamically) |
-| `VM_NAME_PREFIX` | `tortilla-node` | VM name prefix |
+| `VM_NAME_PREFIX` | `tortilla-<arch>-node` | VM name prefix (arch = amd64/arm64) |
 | `VM_SSH_PORT_START` | `2210` | Starting SSH port |
 | `VM_INTERNAL_IP_PREFIX` | `192.168.100` | Internal network prefix |
 | `WELCOME_MESSAGE` | `Welcome to Tortilla...` | Message shown on login |
@@ -183,23 +183,32 @@ ssh student@192.168.100.13   # SSH to VM 3
 ## Directory Structure
 
 ```
-vm/
-├── config.sh                  # Configuration variables
-├── README.md                  # This file
+vm/                                   # In repository
+├── config.sh                         # Configuration variables
+├── README.md                         # This file
 ├── cloud-init/
-│   ├── user-data.template     # Cloud-init config (users, packages, etc.)
-│   └── meta-data.template     # Instance metadata
-├── scripts/
-│   ├── download-image.sh      # Download & convert Debian image
-│   ├── create-vm.sh           # Create single VM
-│   ├── create-vms.sh          # Create all VMs
-│   ├── generate-cloud-init.sh # Generate cloud-init ISO
-│   ├── wait-for-ssh.sh        # Wait for VM SSH availability
-│   ├── register-guacamole-connections.sh  # Register VMs in Guacamole
-│   └── teardown.sh            # Destroy all VMs
-├── cache/                     # Downloaded images (git-ignored)
-└── output/                    # VM files (git-ignored)
+│   ├── user-data.template            # Cloud-init config (users, packages, etc.)
+│   └── meta-data.template            # Instance metadata
+└── scripts/
+    ├── download-image.sh             # Download & convert Debian image
+    ├── create-vm.sh                  # Create single VM
+    ├── create-vms.sh                 # Create all VMs
+    ├── generate-cloud-init.sh        # Generate cloud-init ISO
+    ├── wait-for-ssh.sh               # Wait for VM SSH availability
+    ├── register-guacamole-connections.sh  # Register VMs in Guacamole
+    └── teardown.sh                   # Destroy all VMs
+
+~/.tortilla/vm/                       # On host (outside repo)
+├── cache/                            # Downloaded images (~3GB each)
+│   ├── debian-13-arm64.raw           # Original image
+│   └── debian-13-arm64.vdi           # Converted VirtualBox image
+└── output/                           # VM files (~1.5GB each)
+    ├── tortilla-node-1/
+    ├── tortilla-node-2/
+    └── tortilla-node-3/
 ```
+
+**Note:** VM images are stored in `~/.tortilla/vm/` (not in the repository) so the repo can be copied without large files. Override with `TORTILLA_HOME` environment variable.
 
 ## Customizing VMs
 
@@ -306,6 +315,13 @@ sudo cat /var/log/cloud-init-output.log
 ### Force Re-download Image
 
 ```bash
-rm -rf targets/vm/cache/*
+rm -rf ~/.tortilla/vm/cache/*
 ./run.sh vm-up
+```
+
+### Custom Storage Location
+
+```bash
+# Store VM files in a different location
+TORTILLA_HOME=/path/to/storage ./run.sh vm-up
 ```

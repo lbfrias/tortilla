@@ -8,6 +8,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEMPLATE_DIR="${SCRIPT_DIR}/../cloud-init"
+source "${SCRIPT_DIR}/../config.sh"
 
 # Default values
 HOSTNAME=""

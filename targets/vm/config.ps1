@@ -9,7 +9,8 @@ $script:VM_MEMORY_MB = if ($env:VM_MEMORY_MB) { [int]$env:VM_MEMORY_MB } else { 
 $script:VM_DISK_SIZE_MB = if ($env:VM_DISK_SIZE_MB) { [int]$env:VM_DISK_SIZE_MB } else { 10240 }
 
 # VM Naming
-$script:VM_NAME_PREFIX = if ($env:VM_NAME_PREFIX) { $env:VM_NAME_PREFIX } else { "tortilla-node" }
+$script:VM_ARCH = if ([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -eq "Arm64") { "arm64" } else { "amd64" }
+$script:VM_NAME_PREFIX = if ($env:VM_NAME_PREFIX) { $env:VM_NAME_PREFIX } else { "tortilla-$VM_ARCH-node" }
 
 # Networking
 $script:VM_SSH_PORT_START = if ($env:VM_SSH_PORT_START) { [int]$env:VM_SSH_PORT_START } else { 2210 }

@@ -155,7 +155,7 @@ build_vm_list() {
 
 # Clean up output directory
 cleanup_output() {
-    local output_path="${VM_DIR}/output"
+    local output_path="${OUTPUT_DIR}"
     
     if [[ -d "${output_path}" ]]; then
         local file_count
@@ -177,7 +177,7 @@ cleanup_output() {
 # Preserves VDI (golden image) and .xz (compressed source) for faster rebuilds
 # Only deletes intermediate .img files
 cleanup_cache() {
-    local cache_path="${VM_DIR}/cache"
+    local cache_path="${CACHE_DIR}"
     
     if [[ -d "${cache_path}" ]]; then
         # Only delete intermediate IMG files, keep VDI (golden image) and .xz

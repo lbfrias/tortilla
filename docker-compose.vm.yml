@@ -32,6 +32,8 @@ services:
     image: guacamole/guacd:1.5.5
     platform: linux/amd64
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   guacamole:
     image: guacamole/guacamole:1.5.5

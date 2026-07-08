@@ -103,7 +103,7 @@ check_prerequisites() {
     
     local arch
     arch=$(detect_arch)
-    local base_vdi="${VM_DIR}/${CACHE_DIR#./}/debian-13-${arch}.vdi"
+    local base_vdi="${CACHE_DIR}/debian-13-${arch}.vdi"
     
     if [[ ! -f "$base_vdi" ]]; then
         log_error "Base VDI not found: $base_vdi"
@@ -125,8 +125,8 @@ create_vm() {
     local arch
     arch=$(detect_arch)
     
-    local base_vdi="${VM_DIR}/${CACHE_DIR#./}/debian-13-${arch}.vdi"
-    local vm_output_dir="${VM_DIR}/${OUTPUT_DIR#./}/${VM_NAME}"
+    local base_vdi="${CACHE_DIR}/debian-13-${arch}.vdi"
+    local vm_output_dir="${OUTPUT_DIR}/${VM_NAME}"
     local vm_vdi="${vm_output_dir}/${VM_NAME}.vdi"
     local cloud_init_iso="${vm_output_dir}/cloud-init.iso"
     
@@ -169,7 +169,7 @@ create_vm() {
         ostype="Debian_arm64"
     fi
     
-    VBoxManage createvm --name "$VM_NAME" --ostype "$ostype" --register --basefolder "${VM_DIR}/${OUTPUT_DIR#./}"
+    VBoxManage createvm --name "$VM_NAME" --ostype "$ostype" --register --basefolder "${OUTPUT_DIR}"
     
     # Configure VM resources (EFI required for Debian cloud images)
     log "Configuring VM resources..."

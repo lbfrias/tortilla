@@ -52,7 +52,7 @@ detect_arch() {
 ensure_base_image() {
     local arch
     arch=$(detect_arch)
-    local base_vdi="${VM_DIR}/${CACHE_DIR#./}/debian-13-${arch}.vdi"
+    local base_vdi="${CACHE_DIR}/debian-13-${arch}.vdi"
     
     if [[ ! -f "$base_vdi" ]]; then
         log_section "Base image not found, downloading..."

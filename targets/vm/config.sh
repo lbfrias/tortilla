@@ -10,7 +10,8 @@ VM_MEMORY_MB=${VM_MEMORY_MB:-2048}
 VM_DISK_SIZE_MB=${VM_DISK_SIZE_MB:-10240}  # 10GB default for K8s labs
 
 # VM Naming
-VM_NAME_PREFIX=${VM_NAME_PREFIX:-"tortilla-node"}
+VM_ARCH=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
+VM_NAME_PREFIX=${VM_NAME_PREFIX:-"tortilla-${VM_ARCH}-node"}
 
 # Networking
 # - NAT with port forwarding for host SSH access (localhost:2210, 2211, 2212...)
@@ -23,9 +24,11 @@ VM_INTERNAL_IP_PREFIX=${VM_INTERNAL_IP_PREFIX:-"192.168.100"}
 IMAGE_URL_AMD64="https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.raw"
 IMAGE_URL_ARM64="https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-arm64.raw"
 
-# Directories (relative to targets/vm/)
-CACHE_DIR="${CACHE_DIR:-./cache}"
-OUTPUT_DIR="${OUTPUT_DIR:-./output}"
+# Directories (outside repo for portability)
+# Uses ~/.tortilla/vm/ by default so repo can be copied without large VM files
+TORTILLA_HOME="${TORTILLA_HOME:-${HOME}/.tortilla}"
+CACHE_DIR="${CACHE_DIR:-${TORTILLA_HOME}/vm/cache}"
+OUTPUT_DIR="${OUTPUT_DIR:-${TORTILLA_HOME}/vm/output}"
 
 # SSH credentials for student user
 SSH_USER="student"

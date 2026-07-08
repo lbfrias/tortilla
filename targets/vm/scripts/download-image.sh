@@ -49,8 +49,8 @@ download_image() {
         image_url="${IMAGE_URL_ARM64}"
     fi
     
-    # Define file paths
-    local cache_dir="${VM_DIR}/${CACHE_DIR#./}"
+    # Define file paths (CACHE_DIR is absolute from config.sh)
+    local cache_dir="${CACHE_DIR}"
     local vdi_file="${cache_dir}/debian-13-${arch}.vdi"
     local raw_file="${cache_dir}/debian-13-${arch}.raw"
     
@@ -69,7 +69,7 @@ download_image() {
         log "Using cached image: ${raw_file}"
     else
         # Download the image with retry on slow connection
-        log "Downloading Debian 12 cloud image (${arch})..."
+        log "Downloading Debian 13 cloud image (${arch})..."
         log "URL: ${image_url}"
         
         local max_retries=3
@@ -121,7 +121,7 @@ download_image() {
         log "Resize complete"
     fi
     
-    log "Debian 12 cloud image (${arch}) ready: ${vdi_file}"
+    log "Debian 13 cloud image (${arch}) ready: ${vdi_file}"
 }
 
 # Run main function
