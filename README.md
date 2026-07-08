@@ -29,8 +29,11 @@ This project provides an interactive lab environment where users can:
 
 ### Screenshots
 
-![Sample Lab Exercise](assets/lab.png)
-![Login Page](assets/login.png)
+Login Page
+![Login Page](assets/login.png "Login page")
+
+Sample Lab Exercise
+![Sample Lab Exercise](assets/lab.png "Sample lab exercise")
 
 ---
 
