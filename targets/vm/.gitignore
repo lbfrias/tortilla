@@ -1,0 +1,12 @@
+# Downloaded images
+cache/*.img
+cache/*.img.xz
+cache/*.vdi
+
+# Generated VDIs and ISOs
+output/*.vdi
+output/*.iso
+
+# Temporary files
+*.tmp
+*.log

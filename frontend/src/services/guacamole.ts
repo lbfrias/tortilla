@@ -116,22 +116,6 @@ class GuacamoleService {
     const data = await response.json();
     return Object.values(data);
   }
-
-  getWebSocketUrl(connectionId: string): string {
-    if (!this.token) throw new Error('Not authenticated');
-    const params = new URLSearchParams({
-      token: this.token,
-    });
-    return `ws://${window.location.host}/guacamole/websocket-tunnel?${params}`;
-  }
-
-  getTunnelUrl(): string {
-    return `${this.baseUrl}/websocket-tunnel`;
-  }
-
-  getToken(): string | null {
-    return this.token;
-  }
 }
 
 export const guacamoleService = new GuacamoleService();

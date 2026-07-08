@@ -7,7 +7,6 @@ import { Sidebar } from './components/Sidebar';
 import { guacamoleService } from './services/guacamole';
 import { loadLabs, defaultLabs, Lab, LabTask } from './content/labs';
 import { branding, applyBrandingStyles } from './config';
-import './App.css';
 
 interface Connection {
   identifier: string;
@@ -273,13 +272,15 @@ function App() {
           <button className="menu-btn" onClick={() => setSidebarOpen(!sidebarOpen)}>
             {sidebarOpen ? '✕' : '☰'}
           </button>
-          {branding.showOrgLogo && (
+          {branding.logoWhiteUrl ? (
             <img 
               src={branding.logoWhiteUrl} 
               alt={branding.orgName || 'Logo'} 
               className="org-logo"
               onError={(e) => { e.currentTarget.style.display = 'none'; }}
             />
+          ) : (
+            <span className="org-logo-emoji">🌮</span>
           )}
           <h1>{branding.appName}</h1>
           <span className="current-module">{currentLab.title}</span>

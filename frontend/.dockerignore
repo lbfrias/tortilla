@@ -56,3 +56,12 @@ LICENSE
 # -------------------------------------------
 .DS_Store
 Thumbs.db
+
+# -------------------------------------------
+# Custom Assets (mounted at runtime)
+# -------------------------------------------
+# These directories contain user customizations
+# and should be mounted via volumes, not baked into image
+public/images/
+public/fonts/
+public/labs/

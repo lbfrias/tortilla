@@ -1,8 +1,8 @@
-# Tortilla - Custom Branded
-# Usage: cd branding/my-company && docker compose up -d
+# Tortilla - Sample Branded Deployment
+# Usage: cd branding/examples/sample && docker compose up -d
 # Frontend: http://localhost:3001
 
-name: tortilla-custom
+name: tortilla-sample
 
 services:
   postgres:
@@ -12,8 +12,8 @@ services:
       POSTGRES_USER: guacamole_user
       POSTGRES_PASSWORD: guacamole_pass
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ../../test-ssh-target/initdb.sql:/docker-entrypoint-initdb.d/initdb.sql:ro
+      - postgres_data_sample:/var/lib/postgresql/data
+      - ../../../guacamole/initdb.sql:/docker-entrypoint-initdb.d/initdb.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U guacamole_user -d guacamole_db"]
       interval: 10s
@@ -46,38 +46,58 @@ services:
 
   test-ssh:
     build:
-      context: ../../test-ssh-target
+      context: ../../../targets/container
       dockerfile: Dockerfile
+      args:
+        WELCOME_MESSAGE: "Welcome to Sample Lab!"
     restart: unless-stopped
-    hostname: test-server
+    hostname: sample-lab
+    volumes:
+      - ./logo.txt:/etc/fastfetch-logo.txt:ro
 
   frontend:
     build:
-      context: ../../frontend
+      context: ../../../frontend
       dockerfile: Dockerfile
     ports:
       - "3001:3000"
     environment:
-      # Edit these for your branding
-      VITE_APP_NAME: "My Lab Environment"
-      VITE_ORG_NAME: "My Organization"
-      VITE_PRIMARY_COLOR: "#FF6200"
-      VITE_LOGO_URL: "/images/my-logo.svg"
-      VITE_LOGO_WHITE_URL: "/images/my-logo-white.svg"
-      # Uncomment for custom fonts:
-      # VITE_FONT_DISPLAY: "My Brand Font"
-      # VITE_CUSTOM_CSS: "/styles/custom.css"
+      # Identity
+      VITE_APP_NAME: "Sample Lab"
+      VITE_ORG_NAME: "Sample Organization"
+      # Colors
+      VITE_PRIMARY_COLOR: "#9333EA"
+      VITE_PRIMARY_COLOR_HOVER: ""
+      VITE_SECONDARY_COLOR: ""
+      VITE_SUCCESS_COLOR: ""
+      VITE_SUCCESS_COLOR_DARK: ""
+      VITE_WARNING_COLOR: ""
+      VITE_ERROR_COLOR: ""
+      VITE_INFO_COLOR: ""
+      # Logos
+      VITE_LOGO_URL: "/images/sample-logo.svg"
+      VITE_LOGO_WHITE_URL: "/images/sample-logo.svg"
+      VITE_FAVICON_URL: ""
+      # Typography
+      VITE_FONT_DISPLAY: ""
+      VITE_FONT_BODY: ""
+      VITE_FONT_MONO: ""
+      # Custom CSS (for @font-face)
+      VITE_CUSTOM_CSS: ""
+      VITE_SHOW_ORG_LOGO: ""
+      # Labs
+      VITE_LABS_URL: "/labs/examples/linux-basics/labs.yaml"
     volumes:
-      - ../../frontend:/app
-      - frontend_node_modules:/app/node_modules
+      # Mount source for hot reload
+      - ../../../frontend/src:/app/src:ro
+      - ../../../frontend/index.html:/app/index.html:ro
+      # Mount custom assets
+      - ../../../labs:/app/public/labs:ro
       - ./public/fonts:/app/public/fonts:ro
       - ./public/images:/app/public/images:ro
       - ./public/styles:/app/public/styles:ro
-    working_dir: /app
-    command: ["sh", "-c", "npm install && npm run dev -- --host"]
     depends_on:
       - guacamole
 
 volumes:
-  postgres_data:
-  frontend_node_modules:
+  postgres_data_sample:

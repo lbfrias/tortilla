@@ -22,6 +22,22 @@ Thumbs.db
 npm-debug.log*
 
 # =============================================================================
+# Frontend public assets (user customizations)
+# =============================================================================
+# Custom assets in frontend/public/ are gitignored to prevent accidental
+# commits of organization-specific logos, fonts, or lab packs.
+#
+# Structure:
+#   frontend/public/images/      <- IGNORED (custom logos)
+#   frontend/public/fonts/       <- IGNORED (custom fonts)
+#   frontend/public/labs/        <- IGNORED (custom lab packs)
+#
+# Mount these via docker-compose volumes for hot reload without rebuild.
+frontend/public/images/
+frontend/public/fonts/
+frontend/public/labs/
+
+# =============================================================================
 # Branding directories
 # =============================================================================
 # Custom branding folders are gitignored to prevent accidental
@@ -36,3 +52,23 @@ npm-debug.log*
 # The pattern below ignores all subdirectories except 'examples/'
 branding/*/
 !branding/examples/
+
+# VM target cache (large files)
+targets/vm/cache/
+targets/vm/output/
+
+# =============================================================================
+# Lab packs
+# =============================================================================
+# Custom lab packs are gitignored to prevent accidental commits.
+# Only template and included examples are tracked.
+#
+# Structure:
+#   labs/README.md               <- TRACKED (documentation)
+#   labs/examples/template/      <- TRACKED (template for creating labs)
+#   labs/examples/linux-basics/  <- TRACKED (included example)
+#   labs/examples/<custom>/      <- IGNORED (your custom labs)
+#
+labs/examples/*/
+!labs/examples/template/
+!labs/examples/linux-basics/

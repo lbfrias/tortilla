@@ -11,6 +11,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      target: builder
     environment:
       CI: "true"
       NODE_ENV: test

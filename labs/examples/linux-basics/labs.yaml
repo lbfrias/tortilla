@@ -1,0 +1,563 @@
+# Linux Basics Lab Pack
+#
+# Beginner-friendly labs covering fundamental Linux command-line skills.
+# All validations use real SSH commands.
+
+id: linux-basics
+name: Linux Basics
+version: "1.0.0"
+description: Learn fundamental Linux command-line skills
+
+labs:
+  # ==========================================================================
+  # Lab 1: Navigation & Files
+  # ==========================================================================
+  - id: navigation-files
+    title: Navigation & Files
+    description: Learn to navigate the filesystem and manage files
+    estimatedMinutes: 15
+    useRealValidation: true
+    tasks:
+      - id: pwd
+        title: Print Working Directory
+        instructions: |
+          ## Where Am I?
+
+          The `pwd` command prints your current working directory.
+
+          ### Your Task
+
+          Run the following command to see where you are:
+
+          ```bash
+          pwd
+          ```
+
+          You should see something like `/home/student`.
+
+          Click **Validate** when ready.
+        hints:
+          - Just type `pwd` and press Enter
+        validation:
+          command: pwd | grep -q "^/" && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: list-files
+        title: List Files
+        instructions: |
+          ## Listing Directory Contents
+
+          The `ls` command lists files and directories.
+
+          ### Common Options
+
+          | Option | Description |
+          |--------|-------------|
+          | `ls` | Basic listing |
+          | `ls -l` | Long format (permissions, size, date) |
+          | `ls -a` | Show hidden files (starting with `.`) |
+          | `ls -la` | Combine both |
+
+          ### Your Task
+
+          List all files including hidden ones:
+
+          ```bash
+          ls -la
+          ```
+
+          Click **Validate** when ready.
+        hints:
+          - Hidden files start with a dot (.)
+          - Try `ls -la` to see everything
+        validation:
+          command: ls -la ~ | grep -q "^\." && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: create-directory
+        title: Create a Directory
+        instructions: |
+          ## Creating Directories
+
+          The `mkdir` command creates new directories.
+
+          ### Your Task
+
+          Create a directory called `lab-work` in your home directory:
+
+          ```bash
+          mkdir ~/lab-work
+          ```
+
+          Then verify it exists:
+
+          ```bash
+          ls -l ~
+          ```
+        hints:
+          - "`~` is a shortcut for your home directory"
+          - Use `mkdir -p` to create nested directories
+        validation:
+          command: test -d ~/lab-work && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: change-directory
+        title: Change Directory
+        instructions: |
+          ## Navigating Directories
+
+          The `cd` command changes your current directory.
+
+          ### Common Usage
+
+          | Command | Description |
+          |---------|-------------|
+          | `cd dirname` | Go into dirname |
+          | `cd ..` | Go up one level |
+          | `cd ~` | Go to home directory |
+          | `cd -` | Go to previous directory |
+
+          ### Your Task
+
+          Navigate into the `lab-work` directory you created:
+
+          ```bash
+          cd ~/lab-work
+          ```
+
+          Verify with `pwd`.
+        hints:
+          - After `cd`, use `pwd` to confirm your location
+        validation:
+          command: cd ~/lab-work && pwd | grep -q "lab-work" && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: create-file
+        title: Create a File
+        instructions: |
+          ## Creating Files
+
+          There are several ways to create files:
+
+          | Command | Description |
+          |---------|-------------|
+          | `touch file` | Create empty file |
+          | `echo "text" > file` | Create file with content |
+          | `cat > file` | Type content interactively |
+
+          ### Your Task
+
+          Create a file called `hello.txt` with the text "Hello World":
+
+          ```bash
+          echo "Hello World" > ~/lab-work/hello.txt
+          ```
+
+          Verify with:
+
+          ```bash
+          cat ~/lab-work/hello.txt
+          ```
+        hints:
+          - "`>` redirects output to a file (overwrites)"
+          - "`>>` appends to a file"
+        validation:
+          command: cat ~/lab-work/hello.txt 2>/dev/null | grep -q "Hello" && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: copy-file
+        title: Copy a File
+        instructions: |
+          ## Copying Files
+
+          The `cp` command copies files and directories.
+
+          ### Your Task
+
+          Copy `hello.txt` to `hello-backup.txt`:
+
+          ```bash
+          cp ~/lab-work/hello.txt ~/lab-work/hello-backup.txt
+          ```
+
+          Verify both files exist:
+
+          ```bash
+          ls ~/lab-work/
+          ```
+        hints:
+          - Use `cp -r` to copy directories recursively
+        validation:
+          command: test -f ~/lab-work/hello-backup.txt && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: move-rename
+        title: Move and Rename
+        instructions: |
+          ## Moving and Renaming
+
+          The `mv` command moves or renames files.
+
+          ### Your Task
+
+          Rename `hello-backup.txt` to `backup.txt`:
+
+          ```bash
+          mv ~/lab-work/hello-backup.txt ~/lab-work/backup.txt
+          ```
+
+          Verify:
+
+          ```bash
+          ls ~/lab-work/
+          ```
+        hints:
+          - "`mv` is also used to rename files"
+          - Be careful - `mv` overwrites without warning by default
+        validation:
+          command: test -f ~/lab-work/backup.txt && ! test -f ~/lab-work/hello-backup.txt && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+  # ==========================================================================
+  # Lab 2: Text Processing
+  # ==========================================================================
+  - id: text-processing
+    title: Text Processing
+    description: Learn to view, search, and manipulate text files
+    estimatedMinutes: 20
+    useRealValidation: true
+    tasks:
+      - id: view-files
+        title: Viewing File Contents
+        instructions: |
+          ## Reading Files
+
+          Several commands display file contents:
+
+          | Command | Description |
+          |---------|-------------|
+          | `cat file` | Display entire file |
+          | `head file` | First 10 lines |
+          | `tail file` | Last 10 lines |
+          | `less file` | Scrollable viewer |
+
+          ### Your Task
+
+          First, create a file with multiple lines:
+
+          ```bash
+          for i in 1 2 3 4 5; do echo "Line $i" >> ~/lab-work/lines.txt; done
+          ```
+
+          Then view it:
+
+          ```bash
+          cat ~/lab-work/lines.txt
+          ```
+        hints:
+          - Use `head -n 3 file` for first 3 lines
+          - Use `tail -n 3 file` for last 3 lines
+        validation:
+          command: test $(wc -l < ~/lab-work/lines.txt) -ge 5 && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: grep-search
+        title: Search with grep
+        instructions: |
+          ## Finding Text with grep
+
+          `grep` searches for patterns in files.
+
+          ### Common Options
+
+          | Option | Description |
+          |--------|-------------|
+          | `grep pattern file` | Basic search |
+          | `grep -i pattern file` | Case insensitive |
+          | `grep -n pattern file` | Show line numbers |
+          | `grep -r pattern dir` | Recursive search |
+
+          ### Your Task
+
+          Search for "Line 3" in your file:
+
+          ```bash
+          grep "Line 3" ~/lab-work/lines.txt
+          ```
+
+          Create a file with the search result:
+
+          ```bash
+          grep "Line 3" ~/lab-work/lines.txt > ~/lab-work/found.txt
+          ```
+        hints:
+          - Use quotes around patterns with spaces
+          - "`grep -v` inverts the match (lines NOT containing pattern)"
+        validation:
+          command: grep -q "Line 3" ~/lab-work/found.txt && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: word-count
+        title: Count with wc
+        instructions: |
+          ## Counting Lines, Words, and Characters
+
+          The `wc` (word count) command counts:
+
+          | Option | Counts |
+          |--------|--------|
+          | `wc -l` | Lines |
+          | `wc -w` | Words |
+          | `wc -c` | Characters |
+          | `wc` | All three |
+
+          ### Your Task
+
+          Count the lines in your file:
+
+          ```bash
+          wc -l ~/lab-work/lines.txt
+          ```
+
+          Save the count to a file:
+
+          ```bash
+          wc -l ~/lab-work/lines.txt | awk '{print $1}' > ~/lab-work/count.txt
+          ```
+        hints:
+          - "`wc -l < file` gives just the number (no filename)"
+        validation:
+          command: test -f ~/lab-work/count.txt && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: pipes
+        title: Using Pipes
+        instructions: |
+          ## Connecting Commands with Pipes
+
+          The pipe `|` sends output of one command to another.
+
+          ### Examples
+
+          ```bash
+          # Count files in a directory
+          ls | wc -l
+
+          # Find and count matches
+          grep "error" logfile | wc -l
+
+          # Sort and get unique values
+          cat file | sort | uniq
+          ```
+
+          ### Your Task
+
+          Create a pipeline that:
+          1. Lists all files in `/etc`
+          2. Filters for lines containing "conf"
+          3. Counts the results
+
+          ```bash
+          ls /etc | grep conf | wc -l > ~/lab-work/conf-count.txt
+          ```
+        hints:
+          - Each `|` passes stdout to the next command's stdin
+        validation:
+          command: test -f ~/lab-work/conf-count.txt && test $(cat ~/lab-work/conf-count.txt) -gt 0 && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+  # ==========================================================================
+  # Lab 3: Permissions & Ownership
+  # ==========================================================================
+  - id: permissions
+    title: Permissions & Ownership
+    description: Understand and manage file permissions
+    estimatedMinutes: 15
+    useRealValidation: true
+    tasks:
+      - id: view-permissions
+        title: View Permissions
+        instructions: |
+          ## Understanding File Permissions
+
+          Use `ls -l` to see permissions:
+
+          ```
+          -rw-r--r-- 1 student student 12 Jul  8 10:00 file.txt
+          ```
+
+          The first 10 characters show:
+
+          | Position | Meaning |
+          |----------|---------|
+          | 1 | Type: `-` file, `d` directory |
+          | 2-4 | Owner permissions (rwx) |
+          | 5-7 | Group permissions (rwx) |
+          | 8-10 | Others permissions (rwx) |
+
+          Where: `r`=read, `w`=write, `x`=execute
+
+          ### Your Task
+
+          View permissions on your lab files:
+
+          ```bash
+          ls -l ~/lab-work/
+          ```
+        hints:
+          - "`-` means permission denied"
+          - Directories need `x` to be entered
+        validation:
+          command: ls -l ~/lab-work/ | grep -q "^-" && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: chmod-numeric
+        title: Change Permissions (Numeric)
+        instructions: |
+          ## Numeric Permission Mode
+
+          Each permission has a numeric value:
+
+          | Permission | Value |
+          |------------|-------|
+          | Read (r) | 4 |
+          | Write (w) | 2 |
+          | Execute (x) | 1 |
+
+          Add values for each group (owner, group, others):
+
+          | Mode | Meaning |
+          |------|---------|
+          | 755 | rwxr-xr-x (executable) |
+          | 644 | rw-r--r-- (readable) |
+          | 600 | rw------- (private) |
+
+          ### Your Task
+
+          Make `hello.txt` readable only by owner:
+
+          ```bash
+          chmod 600 ~/lab-work/hello.txt
+          ```
+
+          Verify:
+
+          ```bash
+          ls -l ~/lab-work/hello.txt
+          ```
+        hints:
+          - 6 = 4+2 = read+write
+          - 7 = 4+2+1 = read+write+execute
+        validation:
+          command: stat -c "%a" ~/lab-work/hello.txt 2>/dev/null | grep -q "600" && echo PASS || ls -l ~/lab-work/hello.txt | grep -q "^-rw-------" && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: chmod-symbolic
+        title: Change Permissions (Symbolic)
+        instructions: |
+          ## Symbolic Permission Mode
+
+          Use letters to modify permissions:
+
+          | Who | Meaning |
+          |-----|---------|
+          | u | User (owner) |
+          | g | Group |
+          | o | Others |
+          | a | All |
+
+          | Operator | Action |
+          |----------|--------|
+          | + | Add permission |
+          | - | Remove permission |
+          | = | Set exactly |
+
+          ### Examples
+
+          ```bash
+          chmod u+x file    # Add execute for owner
+          chmod go-w file   # Remove write for group/others
+          chmod a+r file    # Add read for everyone
+          ```
+
+          ### Your Task
+
+          Make `hello.txt` readable by everyone:
+
+          ```bash
+          chmod a+r ~/lab-work/hello.txt
+          ```
+        hints:
+          - "`chmod +x file` adds execute for all (same as `a+x`)"
+        validation:
+          command: ls -l ~/lab-work/hello.txt | grep -q "^-r..r..r.." && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: create-script
+        title: Create an Executable Script
+        instructions: |
+          ## Making Scripts Executable
+
+          Shell scripts need execute permission to run directly.
+
+          ### Your Task
+
+          Create a simple script:
+
+          ```bash
+          cat > ~/lab-work/greet.sh << 'EOF'
+          #!/bin/bash
+          echo "Hello from Tortilla!"
+          EOF
+          ```
+
+          Make it executable:
+
+          ```bash
+          chmod +x ~/lab-work/greet.sh
+          ```
+
+          Run it:
+
+          ```bash
+          ~/lab-work/greet.sh
+          ```
+        hints:
+          - The `#!/bin/bash` line (shebang) specifies the interpreter
+          - Scripts need `+x` to run with `./script.sh`
+        validation:
+          command: test -x ~/lab-work/greet.sh && ~/lab-work/greet.sh | grep -q "Tortilla" && echo PASS || echo FAIL
+          expectedOutput: PASS
+
+      - id: cleanup
+        title: Cleanup
+        instructions: |
+          ## Lab Complete! 🎉
+
+          You've learned:
+          - Navigation with `cd`, `pwd`, `ls`
+          - File operations with `cp`, `mv`, `mkdir`, `touch`
+          - Text processing with `cat`, `grep`, `wc`
+          - Permissions with `chmod`
+
+          ### Your Task
+
+          Clean up the lab directory:
+
+          ```bash
+          rm -rf ~/lab-work
+          ```
+
+          Verify it's gone:
+
+          ```bash
+          ls ~/lab-work
+          ```
+
+          The command should show "No such file or directory".
+        hints:
+          - "`rm -rf` removes directories recursively"
+          - Be very careful with `rm -rf` in production!
+        validation:
+          command: test ! -d ~/lab-work && echo PASS || echo FAIL
+          expectedOutput: PASS

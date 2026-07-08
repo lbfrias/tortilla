@@ -84,8 +84,10 @@ This project provides an interactive lab environment where users can:
 | `postgres`  | postgres:15-alpine      | 5432  | Guacamole database (users, connections)      |
 | `guacd`     | guacamole/guacd         | 4822  | Guacamole protocol daemon (SSH/RDP proxy)    |
 | `guacamole` | guacamole/guacamole     | 8080  | Web application (REST API, WebSocket tunnel) |
-| `test-ssh`  | test-ssh-target/        | 22    | Target SSH server for lab exercises          |
+| `test-ssh`  | targets/container/      | 22    | Target SSH server for lab exercises          |
 | `frontend`  | frontend/Dockerfile     | 3000  | React application with Vite                  |
+
+> **Note:** By default, Tortilla connects to a container-based SSH target (`test-ssh`). For multi-node environments (e.g., Kubernetes labs), see [targets/README.md](targets/README.md) for VM setup instructions.
 
 ---
 
@@ -95,6 +97,26 @@ This project provides an interactive lab environment where users can:
 
 - Docker Desktop or Docker Engine with Docker Compose
 - macOS, Linux, or Windows with WSL2
+
+### Using the Run Script (Recommended)
+
+```bash
+# Clone and start
+git clone <repo>
+cd tortilla
+./run.sh up          # Start with container target
+# OR
+./run.sh vm-up       # Start with VM targets (requires VirtualBox)
+```
+
+On Windows:
+```powershell
+.\run.ps1 up         # Start with container target
+# OR
+.\run.ps1 vm-up      # Start with VM targets (requires VirtualBox)
+```
+
+Run `./run.sh help` (or `.\run.ps1 help` on Windows) to see all available commands.
 
 ### Setup Steps
 
@@ -126,11 +148,17 @@ docker compose down -v
 ## Project Structure
 
 ```
-guacamole-lab/
+tortilla/
 ├── docker-compose.yml      # Docker services and configuration
-├── test-ssh-target/        # SSH target server for lab exercises
-│   ├── Dockerfile          # Alpine SSH server image
-│   └── initdb.sql          # Guacamole PostgreSQL schema
+├── targets/
+│   ├── container/          # Container SSH target
+│   │   └── Dockerfile
+│   └── vm/                 # VM SSH targets
+│       ├── config.sh
+│       ├── scripts/
+│       └── ...
+├── guacamole/
+│   └── initdb.sql          # Guacamole PostgreSQL init
 ├── README.md               # This file
 │
 └── frontend/
@@ -328,7 +356,7 @@ frontend:
     VITE_LABS_URL: ""  # Empty = uses default Getting Started labs
 ```
 
-After changing configuration: `docker compose up -d --build frontend`
+After changing configuration: `docker compose up -d --force-recreate frontend`
 
 ### Available Lab Packs
 
@@ -497,7 +525,7 @@ All configuration is in `docker-compose.yml`. Edit the `frontend` service's `env
 frontend:
   environment:
     # Lab Content
-    VITE_LABS_URL: "/labs/cka/labs.yaml"
+    VITE_LABS_URL: "/labs/examples/template/labs.yaml"
     
     # App Identity
     VITE_APP_NAME: "My Training Lab"
@@ -534,12 +562,12 @@ frontend:
 
 After changing configuration, restart the frontend:
 ```bash
-docker compose up -d --build frontend
+docker compose up -d --force-recreate frontend
 ```
 
-### Database Initialization (test-ssh-target/initdb.sql)
+### Database Initialization (guacamole/initdb.sql)
 
-The `test-ssh-target/initdb.sql` file contains the complete Guacamole PostgreSQL schema:
+The `guacamole/initdb.sql` file contains the complete Guacamole PostgreSQL schema:
 - User and permission tables
 - Connection configuration storage
 - Session management tables
@@ -565,8 +593,8 @@ Key configurations:
 # Start development environment
 docker compose up -d
 
-# Rebuild after code changes
-docker compose up -d --build frontend
+# Apply environment variable changes
+docker compose up -d --force-recreate frontend
 
 # View logs
 docker compose logs -f frontend
@@ -586,7 +614,7 @@ docker compose logs -f frontend
 ### Modifying Code
 
 1. Edit files in `frontend/src/` - Vite hot-reloads automatically
-2. For structural changes, rebuild: `docker compose up -d --build frontend`
+2. For environment variable changes: `docker compose up -d --force-recreate frontend`
 
 ### Running Tests
 
@@ -634,14 +662,14 @@ Example:
 }
 ```
 
-### Rebuilding Services
+### Restarting Services
 
 ```bash
-# Rebuild frontend only
-docker compose up -d --build frontend
+# Restart frontend (for environment variable changes)
+docker compose up -d --force-recreate frontend
 
-# Rebuild all services
-docker compose up -d --build
+# Restart all services
+docker compose up -d --force-recreate
 ```
 
 ### Viewing Logs
@@ -657,13 +685,42 @@ docker compose logs -f guacamole
 
 ---
 
+## Development
+
+### Hot Reload for Frontend Development
+
+By default, the frontend is built and served as a static production bundle. For active development with hot reload, mount the source directory:
+
+```yaml
+# docker-compose.override.yml (create this file)
+services:
+  frontend:
+    volumes:
+      - ./frontend:/app
+      - ./labs:/app/public/labs:ro
+      - frontend_node_modules:/app/node_modules
+    command: ["sh", "-c", "npm install && npm run dev -- --host"]
+
+volumes:
+  frontend_node_modules:
+```
+
+Then run:
+```bash
+docker compose up -d frontend
+```
+
+Changes to files in `frontend/src/` will automatically trigger a browser refresh.
+
+---
+
 ## Troubleshooting
 
 ### Guacamole Connection Issues
 
 1. Ensure all services are running: `docker compose ps`
 2. Check Guacamole logs: `docker compose logs guacamole`
-3. The SSH connection is auto-created via `test-ssh-target/initdb.sql`. If missing, reset the database:
+3. The SSH connection is auto-created via `guacamole/initdb.sql`. If missing, reset the database:
    ```bash
    docker compose down -v
    docker compose up -d
@@ -679,7 +736,7 @@ docker compose logs -f guacamole
 
 1. Check Vite is running: `docker compose logs frontend`
 2. Ensure port 3000 is available
-3. Try rebuilding: `docker compose up -d --build frontend`
+3. Try restarting: `docker compose up -d --force-recreate frontend`
 
 ---
 

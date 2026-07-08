@@ -5,10 +5,10 @@
  * Override these values via environment variables (VITE_*) or by editing defaults.
  * 
  * Environment Variables:
- * - VITE_APP_NAME: Application title (default: "Lab Platform")
+ * - VITE_APP_NAME: Application title (default: "Tortilla")
  * - VITE_ORG_NAME: Organization name (default: "Lab")
  * - VITE_PRIMARY_COLOR: Primary brand color (default: "#0891B2")
- * - VITE_SECONDARY_COLOR: Secondary brand color (default: "#7724FF")
+ * - VITE_SECONDARY_COLOR: Secondary brand color (default: "#8B5CF6")
  * - VITE_LOGO_URL: URL to logo image (default: "/images/logo.svg")
  * - VITE_LOGO_WHITE_URL: URL to white/inverted logo (default: "/images/logo-white.svg")
  * - VITE_FAVICON_URL: URL to favicon (default: "/favicon.ico")
@@ -89,7 +89,7 @@ function loadBrandingConfig(): BrandingConfig {
   
   return {
     // App Identity
-    appName: import.meta.env.VITE_APP_NAME || 'Lab Platform',
+    appName: import.meta.env.VITE_APP_NAME || 'Tortilla',
     orgName: import.meta.env.VITE_ORG_NAME || '',
     
     // Colors
@@ -104,10 +104,10 @@ function loadBrandingConfig(): BrandingConfig {
     errorColor: import.meta.env.VITE_ERROR_COLOR || '#CE2323',
     infoColor: import.meta.env.VITE_INFO_COLOR || '#89D6FD',
     
-    // Logos
-    logoUrl: import.meta.env.VITE_LOGO_URL || '/images/logo.svg',
-    logoWhiteUrl: import.meta.env.VITE_LOGO_WHITE_URL || '/images/logo-white.svg',
-    faviconUrl: import.meta.env.VITE_FAVICON_URL || '/favicon.ico',
+    // Logos (empty string = use taco emoji fallback)
+    logoUrl: import.meta.env.VITE_LOGO_URL || '',
+    logoWhiteUrl: import.meta.env.VITE_LOGO_WHITE_URL || '',
+    faviconUrl: import.meta.env.VITE_FAVICON_URL || '',
     
     // Typography (add fallbacks to custom fonts automatically)
     fontDisplay: import.meta.env.VITE_FONT_DISPLAY 
