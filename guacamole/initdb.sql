@@ -754,27 +754,27 @@ CREATE INDEX guacamole_user_password_history_user_id
 -- under the License.
 --
 
--- Create default user "guacadmin" with password "guacadmin"
-INSERT INTO guacamole_entity (name, type) VALUES ('guacadmin', 'USER');
+-- Create default user "student" with password "student"
+INSERT INTO guacamole_entity (name, type) VALUES ('student', 'USER');
 INSERT INTO guacamole_user (entity_id, password_hash, password_salt, password_date)
 SELECT
     entity_id,
-    decode('CA458A7D494E3BE824F5E1E175A1556C0F8EEF2C2D7DF3633BEC4A29C4411960', 'hex'),  -- 'guacadmin'
-    decode('FE24ADC5E11E2B25288D1704ABE67A79E342ECC26064CE69C5B3177795A82264', 'hex'),
+    decode('EF9386BA37573CFE1CF604FAED2755491E219A62DACBBB20159982911A2D8C71', 'hex'),  -- 'student'
+    decode('41E44AEF34D08FBFF944CFA87787F894B33C2411454B49D97A7F1D77979C1FA5', 'hex'),
     CURRENT_TIMESTAMP
-FROM guacamole_entity WHERE name = 'guacadmin' AND guacamole_entity.type = 'USER';
+FROM guacamole_entity WHERE name = 'student' AND guacamole_entity.type = 'USER';
 
 -- Grant this user all system permissions
 INSERT INTO guacamole_system_permission (entity_id, permission)
 SELECT entity_id, permission::guacamole_system_permission_type
 FROM (
     VALUES
-        ('guacadmin', 'CREATE_CONNECTION'),
-        ('guacadmin', 'CREATE_CONNECTION_GROUP'),
-        ('guacadmin', 'CREATE_SHARING_PROFILE'),
-        ('guacadmin', 'CREATE_USER'),
-        ('guacadmin', 'CREATE_USER_GROUP'),
-        ('guacadmin', 'ADMINISTER')
+        ('student', 'CREATE_CONNECTION'),
+        ('student', 'CREATE_CONNECTION_GROUP'),
+        ('student', 'CREATE_SHARING_PROFILE'),
+        ('student', 'CREATE_USER'),
+        ('student', 'CREATE_USER_GROUP'),
+        ('student', 'ADMINISTER')
 ) permissions (username, permission)
 JOIN guacamole_entity ON permissions.username = guacamole_entity.name AND guacamole_entity.type = 'USER';
 
@@ -783,9 +783,9 @@ INSERT INTO guacamole_user_permission (entity_id, affected_user_id, permission)
 SELECT guacamole_entity.entity_id, guacamole_user.user_id, permission::guacamole_object_permission_type
 FROM (
     VALUES
-        ('guacadmin', 'guacadmin', 'READ'),
-        ('guacadmin', 'guacadmin', 'UPDATE'),
-        ('guacadmin', 'guacadmin', 'ADMINISTER')
+        ('student', 'student', 'READ'),
+        ('student', 'student', 'UPDATE'),
+        ('student', 'student', 'ADMINISTER')
 ) permissions (username, affected_username, permission)
 JOIN guacamole_entity          ON permissions.username = guacamole_entity.name AND guacamole_entity.type = 'USER'
 JOIN guacamole_entity affected ON permissions.affected_username = affected.name AND guacamole_entity.type = 'USER'
@@ -806,13 +806,13 @@ FROM guacamole_connection, (
 ) AS params(parameter_name, parameter_value)
 WHERE connection_name = 'test-server';
 
--- Grant guacadmin full access to the connection
+-- Grant student full access to the connection
 INSERT INTO guacamole_connection_permission (entity_id, connection_id, permission)
 SELECT entity_id, connection_id, permission::guacamole_object_permission_type
 FROM guacamole_entity, guacamole_connection, (
     VALUES ('READ'), ('UPDATE'), ('DELETE'), ('ADMINISTER')
 ) AS perms(permission)
-WHERE guacamole_entity.name = 'guacadmin' 
+WHERE guacamole_entity.name = 'student' 
   AND guacamole_entity.type = 'USER'
   AND guacamole_connection.connection_name = 'test-server';
 

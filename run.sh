@@ -27,7 +27,7 @@ print_help() {
     echo "VM Target:"
     echo "  ./run.sh vm-up       Create VMs and start Tortilla with VM targets"
     echo "  ./run.sh vm-down     Stop Tortilla (keeps VMs running)"
-    echo "  ./run.sh vm-destroy  Stop Tortilla and destroy all VMs"
+    echo "  ./run.sh vm-clean    Stop services, remove volumes, and destroy VMs"
     echo "  ./run.sh vm-status   Show VM status"
     echo ""
     echo "VM Management:"
@@ -103,11 +103,12 @@ cmd_vm_down() {
     docker compose -f docker-compose.vm.yml down
 }
 
-cmd_vm_destroy() {
-    cmd_vm_down
+cmd_vm_clean() {
+    echo -e "${YELLOW}Stopping VM services and removing volumes...${NC}"
+    docker compose -f docker-compose.vm.yml down -v
     echo -e "${RED}Destroying VMs...${NC}"
     targets/vm/scripts/teardown.sh
-    echo -e "${GREEN}✅ All VMs destroyed${NC}"
+    echo -e "${GREEN}✅ VM clean complete${NC}"
 }
 
 cmd_vm_status() {
@@ -161,7 +162,7 @@ case "${1:-help}" in
     vm-up)      cmd_vm_up ;;
     vm-down)    cmd_vm_down ;;
     vm-create)  cmd_vm_create ;;
-    vm-destroy) cmd_vm_destroy ;;
+    vm-clean)   cmd_vm_clean ;;
     vm-status)  cmd_vm_status ;;
     vm-ssh)     cmd_vm_ssh "$2" ;;
     dev)        cmd_dev ;;

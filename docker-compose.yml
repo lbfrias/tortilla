@@ -49,6 +49,9 @@ services:
     build:
       context: ./targets/container
       dockerfile: Dockerfile
+      args:
+        SSH_USER: ${SSH_USER:-student}
+        SSH_PASSWORD: ${SSH_PASSWORD:-student}
     restart: unless-stopped
     hostname: test-server
 

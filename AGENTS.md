@@ -80,6 +80,26 @@ Make sure to pass along these instructions to subagents.
 | **Test Files** | `frontend/tests/` (excluded from prod image via `.dockerignore`) |
 | **VM Target** | `./run.sh vm-up` creates VirtualBox VMs for multi-node labs |
 | **VM Config** | `targets/vm/config.sh` (VM count, CPU, memory, disk) |
+| **Run Scripts** | `./run.sh` (Unix/macOS), `.\run.ps1` (Windows) |
+| **Default Credentials** | `student/student` (configurable via `SSH_USER`/`SSH_PASSWORD` env vars) |
+
+### Run Script Commands (run.sh / run.ps1)
+
+| Category | Command | Description |
+|----------|---------|-------------|
+| **Container** | `up` | Start Tortilla with container SSH target |
+| | `down` | Stop all services |
+| | `logs` | Follow service logs |
+| | `clean` | Stop services and remove volumes |
+| **VM Target** | `vm-up` | Create VMs and start Tortilla with VM targets |
+| | `vm-down` | Stop Tortilla (keeps VMs running) |
+| | `vm-clean` | Stop services, remove volumes, and destroy VMs |
+| | `vm-status` | Show VM status |
+| **VM Mgmt** | `vm-create` | Create VMs only (no Tortilla) |
+| | `vm-ssh N` | SSH into VM N |
+| **Dev** | `dev` | Start in development mode (hot reload) |
+| | `test` | Run frontend tests |
+| | `rebuild` | Rebuild frontend container |
 
 ---
 
@@ -113,7 +133,17 @@ Browser ──► React Frontend (:3000)
 
 ## Key Files & Responsibilities
 
-### Frontend Core
+### Root Scripts & Docker Config
+
+| File | Purpose |
+|------|---------|
+| `run.sh` | Main CLI script for Linux/macOS (container-up, vm-up, vm-ssh, etc.) |
+| `run.ps1` | Main CLI script for Windows PowerShell |
+| `docker-compose.yml` | All services: postgres, guacd, guacamole, test-ssh, frontend |
+| `docker-compose.test.yml` | Test runner config (mounts tests/, runs vitest) |
+| `docker-compose.vm.yml` | VM mode config (no test-ssh, uses VirtualBox VMs) |
+
+### Frontend Core (`frontend/src/`)
 
 | File | Purpose |
 |------|---------|
@@ -121,36 +151,74 @@ Browser ──► React Frontend (:3000)
 | `App.css` | Global styles, header (orange), footer, sidebar-open transitions |
 | `main.tsx` | React entry point |
 
+### Frontend Build Config (`frontend/`)
+
+| File | Purpose |
+|------|---------|
+| `Dockerfile` | Multi-stage build: dev (Vite) and prod (nginx) |
+| `.dockerignore` | Excludes tests/, node_modules from prod image |
+| `index.html` | HTML entry point |
+| `package.json` | Dependencies and scripts |
+| `vite.config.ts` | Vite config + validation API middleware (SSH via ssh2) |
+| `vitest.config.ts` | Test runner config (jsdom, coverage settings) |
+| `tsconfig.json` | TypeScript config for app code |
+| `tsconfig.node.json` | TypeScript config for Vite/Node scripts |
+
 ### Components (`frontend/src/components/`)
 
 | Component | Purpose | Key State/Props |
 |-----------|---------|-----------------|
 | `Terminal.tsx` | Guacamole WebSocket terminal | `connectionId`, `token`, scale=0.4, right-click menu |
 | `LabPanel.tsx` | Lab instructions, task dots, validation button | `lab`, `currentTaskIndex`, `validationState`, `taskValidations` |
+| `LabPanel.css` | Lab panel styles | Task dots, markdown rendering, validation states |
 | `SplitPane.tsx` | Resizable left/right panels | `defaultLeftWidth=50`, min widths, double-click reset |
+| `SplitPane.css` | Split pane styles | Divider, resize cursor |
 | `Sidebar.tsx` | Module navigation drawer | `isOpen`, `labs[]`, `currentLab`, slides in, pushes content |
+| `Sidebar.css` | Sidebar styles | Slide animation, module list |
 | `Login.tsx` | Auth form | Calls `guacamoleService.authenticate()` |
-| `Toast.tsx` | Notifications | Not actively used (validation uses button states) |
-| `LoadingScreen.tsx` | Loading indicator | Displayed during auth |
-| `ErrorBoundary.tsx` | React error catcher | Wraps app |
-| `ConnectionStatus.tsx` | Connection indicator | Shows in header |
 
-### Content & Services
+### Content & Services (`frontend/src/`)
 
 | File | Purpose |
 |------|---------|
-| `content/labs.ts` | Lab definitions: tasks, instructions (Markdown), validation commands |
+| `content/labs.ts` | Lab loader: fetches YAML/JSON or returns defaults |
 | `config/branding.ts` | Branding configuration (loads env vars, applies CSS variables) |
+| `config/index.ts` | Re-exports from branding.ts |
 | `services/guacamole.ts` | Guacamole REST API wrapper (auth, connections) |
 | `styles/theme.css` | CSS variables, light/dark mode, typography |
 
-### Backend / Config
+### Tests (`frontend/tests/`)
 
 | File | Purpose |
 |------|---------|
-| `vite.config.ts` | Vite config + validation API middleware (SSH via ssh2) |
-| `docker-compose.yml` | All services: postgres, guacd, guacamole, test-ssh, frontend |
+| `setup.ts` | Test setup (jest-dom matchers, global mocks) |
+| `components/*.test.tsx` | Component tests (Login, Sidebar, LabPanel, etc.) |
+| `config/branding.test.ts` | Branding config tests |
+| `content/labs.test.ts` | Lab loader tests |
+| `services/guacamole.test.ts` | Guacamole service tests |
+
+### Targets (SSH Backends)
+
+| File | Purpose |
+|------|---------|
+| `targets/README.md` | Overview of target types (container vs VM) |
 | `targets/container/Dockerfile` | Alpine SSH container (user: student/student) |
+| `targets/container/README.md` | Container target documentation |
+| `targets/vm/README.md` | VM target documentation |
+| `targets/vm/config.sh` | VM configuration (count, CPU, memory, disk) |
+| `targets/vm/config.ps1` | VM configuration for Windows |
+| `targets/vm/scripts/*.sh` | VM lifecycle scripts (create, destroy, register) |
+| `targets/vm/scripts/*.ps1` | VM scripts for Windows |
+| `targets/vm/cloud-init/*.template` | Cloud-init templates for VM provisioning |
+
+### Labs & Branding
+
+| File | Purpose |
+|------|---------|
+| `labs/README.md` | Lab pack schema documentation |
+| `labs/examples/` | Example lab packs (linux-basics, template) |
+| `branding/README.md` | Branding customization guide |
+| `branding/examples/sample/` | Sample custom branding |
 | `guacamole/initdb.sql` | Guacamole PostgreSQL schema + default SSH connection |
 
 ---
@@ -413,8 +481,8 @@ The `user-data.template` uses placeholders:
 # Check VM status
 ./run.sh vm-status
 
-# Destroy all VMs
-./run.sh vm-destroy
+# Clean up (stop services, remove volumes, destroy VMs)
+./run.sh vm-clean
 
 # Customize VM count/resources
 VM_COUNT=5 VM_MEMORY_MB=4096 ./run.sh vm-up
@@ -549,6 +617,8 @@ docker compose logs -f test-ssh    # SSH container
 7. **Platform**: Guacamole images require `platform: linux/amd64` in docker-compose for M1/M2 Macs.
 
 8. **Branding**: Colors/fonts are applied at runtime via `applyBrandingStyles()` in App.tsx. Header color uses inline style from `branding.primaryColor`.
+
+9. **Credentials**: Default login is `student/student` for both web app and SSH targets. Configurable via `SSH_USER` and `SSH_PASSWORD` environment variables. After changing, run `docker compose down -v && docker compose up -d` to reset the database.
 
 ---
 

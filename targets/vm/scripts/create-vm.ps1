@@ -190,8 +190,8 @@ function New-TortillaVM {
     Write-Log "  Memory:   ${VM_MEMORY_MB}MB"
     Write-Log ""
     Write-Log "SSH Access (after cloud-init completes):"
-    Write-Log "  ssh -p $SshPort student@localhost"
-    Write-Log "  Password: student"
+    Write-Log "  ssh -p $SshPort $SSH_USER@localhost"
+    Write-Log "  Password: $SSH_PASSWORD"
     Write-Log ""
     Write-Log "Note: Cloud-init may take 2-3 minutes to complete."
 }

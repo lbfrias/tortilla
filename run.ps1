@@ -31,7 +31,7 @@ function Write-Help {
     Write-Host "VM Target:"
     Write-Host "  .\run.ps1 vm-up       Create VMs and start Tortilla with VM targets"
     Write-Host "  .\run.ps1 vm-down     Stop Tortilla (keeps VMs running)"
-    Write-Host "  .\run.ps1 vm-destroy  Stop Tortilla and destroy all VMs"
+    Write-Host "  .\run.ps1 vm-clean    Stop services, remove volumes, and destroy VMs"
     Write-Host "  .\run.ps1 vm-status   Show VM status"
     Write-Host ""
     Write-Host "VM Management:"
@@ -124,11 +124,12 @@ function Invoke-VMDown {
     docker compose -f docker-compose.vm.yml down
 }
 
-function Invoke-VMDestroy {
-    Invoke-VMDown
+function Invoke-VMClean {
+    Write-Host "Stopping VM services and removing volumes..." -ForegroundColor Yellow
+    docker compose -f docker-compose.vm.yml down -v
     Write-Host "Destroying VMs..." -ForegroundColor Red
     & "targets\vm\scripts\teardown.ps1"
-    Write-Host "✅ All VMs destroyed" -ForegroundColor Green
+    Write-Host "✅ VM clean complete" -ForegroundColor Green
 }
 
 function Invoke-VMStatus {
@@ -196,7 +197,7 @@ switch ($Command.ToLower()) {
     "vm-up"      { Invoke-VMUp }
     "vm-down"    { Invoke-VMDown }
     "vm-create"  { Invoke-VMCreate }
-    "vm-destroy" { Invoke-VMDestroy }
+    "vm-clean"   { Invoke-VMClean }
     "vm-status"  { Invoke-VMStatus }
     "vm-ssh"     { Invoke-VMSSH -N $Arg1 }
     "dev"        { Invoke-Dev }

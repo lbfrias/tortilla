@@ -71,7 +71,16 @@ create_single_vm() {
     log_section "Creating VM: ${name}"
     
     if VBoxManage showvminfo "$name" &>/dev/null; then
-        log "VM '$name' already exists, skipping..."
+        local vm_state
+        vm_state=$(VBoxManage showvminfo "$name" --machinereadable | grep -E "^VMState=" | cut -d'"' -f2)
+        
+        if [ "$vm_state" = "poweroff" ]; then
+            log "VM '$name' is powered off, starting..."
+            VBoxManage startvm "$name" --type headless
+        else
+            log "VM '$name' already exists and is ${vm_state}, skipping..."
+        fi
+        
         CREATED_VMS+=("${name}|${ssh_port}|${vm_ip}")
         return 0
     fi
@@ -145,7 +154,7 @@ print_summary() {
     echo "Management Commands:"
     echo "  Stop all VMs:    ./run.sh vm-down (from repo root)"
     echo "  VM status:       ./run.sh vm-status"
-    echo "  Delete VMs:      ./run.sh vm-destroy"
+    echo "  Clean up:        ./run.sh vm-clean"
 }
 
 # Main function

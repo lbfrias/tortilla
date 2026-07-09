@@ -241,8 +241,8 @@ create_vm() {
     log "  Memory:   ${VM_MEMORY_MB}MB"
     log ""
     log "SSH Access (after cloud-init completes):"
-    log "  ssh -p $SSH_PORT student@localhost"
-    log "  Password: student"
+    log "  ssh -p $SSH_PORT ${SSH_USER}@localhost"
+    log "  Password: ${SSH_PASSWORD}"
     log ""
     log "Note: Cloud-init may take 2-3 minutes to complete."
 }

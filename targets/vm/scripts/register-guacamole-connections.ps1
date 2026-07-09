@@ -60,7 +60,7 @@ BEGIN
     
     SELECT guacamole_entity.entity_id INTO entity_id 
     FROM guacamole_entity 
-    WHERE name = 'guacadmin' AND type = 'USER';
+    WHERE name = 'student' AND type = 'USER';
     
     IF entity_id IS NOT NULL THEN
         INSERT INTO guacamole_connection_permission (entity_id, connection_id, permission)

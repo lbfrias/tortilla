@@ -51,7 +51,7 @@ Full VirtualBox VMs running Debian 13. Best for realistic multi-node environment
 ./run.sh vm-up        # Create VMs + start Tortilla + register with Guacamole
 ./run.sh vm-ssh 1     # SSH into VM 1
 ./run.sh vm-status    # Check VM status
-./run.sh vm-destroy   # Stop everything and delete VMs
+./run.sh vm-clean     # Stop services, remove volumes, destroy VMs
 ```
 
 ### VM Configuration
@@ -76,6 +76,6 @@ See [vm/README.md](vm/README.md) for full VM documentation.
 | `clean` | Stop and remove volumes |
 | `vm-up` | Create VMs and start Tortilla |
 | `vm-down` | Stop Tortilla (VMs keep running) |
-| `vm-destroy` | Stop everything and delete VMs |
+| `vm-clean` | Stop services, remove volumes, destroy VMs |
 | `vm-status` | Show VM status |
 | `vm-ssh N` | SSH into VM N |

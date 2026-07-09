@@ -60,9 +60,20 @@ function New-SingleVM {
     Write-Section "Creating VM: $Name"
     
     # Check if VM exists
-    $vmInfo = & VBoxManage showvminfo $Name 2>$null
+    $vmInfo = & VBoxManage showvminfo $Name --machinereadable 2>$null
     if ($LASTEXITCODE -eq 0) {
-        Write-Log "VM '$Name' already exists, skipping..."
+        # VM exists - check if it's running or powered off
+        $stateLine = $vmInfo | Where-Object { $_ -match '^VMState=' }
+        $vmState = if ($stateLine -match 'VMState="([^"]+)"') { $matches[1] } else { "unknown" }
+        
+        if ($vmState -eq "poweroff") {
+            Write-Log "VM '$Name' is powered off, starting..."
+            & VBoxManage startvm $Name --type headless
+        } elseif ($vmState -eq "running") {
+            Write-Log "VM '$Name' already exists and is running, skipping..."
+        } else {
+            Write-Log "VM '$Name' already exists (state: $vmState), skipping..."
+        }
         $script:CreatedVMs += @{ Name = $Name; SshPort = $SshPort; VmIp = $VmIp }
         return
     }
@@ -136,7 +147,7 @@ function Write-Summary {
     Write-Host "Management Commands:"
     Write-Host "  Stop all VMs:    .\run.ps1 vm-down (from repo root)"
     Write-Host "  VM status:       .\run.ps1 vm-status"
-    Write-Host "  Delete VMs:      .\run.ps1 vm-destroy"
+    Write-Host "  Clean up:        .\run.ps1 vm-clean"
 }
 
 function Start-Main {
