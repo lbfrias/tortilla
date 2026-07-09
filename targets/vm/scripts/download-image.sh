@@ -2,38 +2,11 @@
 # Download and prepare Debian cloud image for VirtualBox VMs
 set -euo pipefail
 
-# Get script directory and source config
+# Get script directory and source config + common functions
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VM_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 source "${VM_DIR}/config.sh"
-
-# Logging with timestamps
-log() {
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"
-}
-
-log_error() {
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERROR: $*" >&2
-}
-
-# Detect host architecture
-detect_arch() {
-    local arch
-    arch=$(uname -m)
-    
-    case "${arch}" in
-        x86_64)
-            echo "amd64"
-            ;;
-        arm64|aarch64)
-            echo "arm64"
-            ;;
-        *)
-            log_error "Unsupported architecture: ${arch}"
-            exit 1
-            ;;
-    esac
-}
+source "${SCRIPT_DIR}/common.sh"
 
 # Main download function
 download_image() {

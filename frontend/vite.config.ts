@@ -22,43 +22,48 @@ const validationApiPlugin = {
       });
 
       req.on('end', async () => {
+        // Track response state to prevent multiple responses (race condition fix)
+        let responseSent = false;
+        let timeoutId: ReturnType<typeof setTimeout>;
+
+        const sendResponse = (statusCode: number, body: object) => {
+          if (responseSent) return;
+          responseSent = true;
+          clearTimeout(timeoutId);
+          res.statusCode = statusCode;
+          res.end(JSON.stringify(body));
+        };
+
         try {
           const { command } = JSON.parse(body);
 
           if (!command) {
-            res.statusCode = 400;
-            res.end(JSON.stringify({ error: 'Command is required' }));
+            sendResponse(400, { error: 'Command is required' });
             return;
           }
 
           // SSH to test-ssh container
           const conn = new Client();
           let output = '';
-          let exitCode = 0;
-          let connected = false;
 
           conn.on('ready', () => {
-            connected = true;
             conn.exec(command, (err: Error | null, stream: any) => {
               if (err) {
-                res.statusCode = 500;
-                res.end(JSON.stringify({
+                sendResponse(500, {
                   success: false,
                   output: err.message,
                   exitCode: -1
-                }));
+                });
                 conn.end();
                 return;
               }
 
               stream.on('close', (code: number) => {
-                exitCode = code;
-                res.statusCode = 200;
-                res.end(JSON.stringify({
+                sendResponse(200, {
                   success: code === 0,
                   output: output.trim(),
                   exitCode: code
-                }));
+                });
                 conn.end();
               });
 
@@ -72,13 +77,14 @@ const validationApiPlugin = {
             });
           });
 
+          // Handle connection errors (SSH leak fix - ensure conn.end() is called)
           conn.on('error', (err: Error) => {
-            res.statusCode = 500;
-            res.end(JSON.stringify({
+            sendResponse(500, {
               success: false,
               output: err.message,
               exitCode: -1
-            }));
+            });
+            conn.end();
           });
 
           conn.connect({
@@ -92,29 +98,20 @@ const validationApiPlugin = {
             },
           });
 
-          // Handle timeout
-          const timeout = setTimeout(() => {
-            if (!connected) {
-              conn.end();
-              res.statusCode = 504;
-              res.end(JSON.stringify({
-                success: false,
-                output: 'Connection timeout to test-ssh',
-                exitCode: -1
-              }));
-            }
+          // Handle timeout (cleared via sendResponse to prevent firing after success)
+          timeoutId = setTimeout(() => {
+            sendResponse(504, {
+              success: false,
+              output: 'Connection timeout to test-ssh',
+              exitCode: -1
+            });
+            conn.end();
           }, 15000);
-
-          // Clean up timeout on success/error
-          res.on('finish', () => {
-            clearTimeout(timeout);
-          });
         } catch (error: any) {
-          res.statusCode = 400;
-          res.end(JSON.stringify({
+          sendResponse(400, {
             error: 'Invalid JSON',
             details: error.message
-          }));
+          });
         }
       });
     });

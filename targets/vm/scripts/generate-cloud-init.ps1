@@ -18,11 +18,7 @@ $VMDir = Split-Path -Parent $ScriptDir
 $TemplateDir = Join-Path $VMDir "cloud-init"
 
 . "$VMDir\config.ps1"
-
-function Write-Log {
-    param([string]$Message)
-    Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message"
-}
+. "$ScriptDir\common.ps1"
 
 Write-Log "Generating cloud-init configuration for $Hostname..."
 

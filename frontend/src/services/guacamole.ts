@@ -1,3 +1,5 @@
+import { SESSION_MAX_AGE_MS, STORAGE_KEYS } from '../constants';
+
 interface AuthToken {
   authToken: string;
   username: string;
@@ -17,9 +19,6 @@ interface StoredSession {
   timestamp: number;
 }
 
-const SESSION_KEY = 'guacamole_session';
-const SESSION_MAX_AGE = 60 * 60 * 1000; // 1 hour in milliseconds
-
 class GuacamoleService {
   private baseUrl = '/guacamole';
   private token: string | null = null;
@@ -33,20 +32,20 @@ class GuacamoleService {
       username,
       timestamp: Date.now(),
     };
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    localStorage.setItem(STORAGE_KEYS.GUACAMOLE_SESSION, JSON.stringify(session));
   }
 
   /**
    * Load session from localStorage
    */
   private loadSession(): StoredSession | null {
-    const stored = localStorage.getItem(SESSION_KEY);
+    const stored = localStorage.getItem(STORAGE_KEYS.GUACAMOLE_SESSION);
     if (!stored) return null;
     
     try {
       const session: StoredSession = JSON.parse(stored);
       // Check if session is expired
-      if (Date.now() - session.timestamp > SESSION_MAX_AGE) {
+      if (Date.now() - session.timestamp > SESSION_MAX_AGE_MS) {
         this.clearSession();
         return null;
       }
@@ -61,7 +60,7 @@ class GuacamoleService {
    * Clear stored session
    */
   clearSession(): void {
-    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(STORAGE_KEYS.GUACAMOLE_SESSION);
     this.token = null;
   }
 

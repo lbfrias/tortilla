@@ -197,12 +197,9 @@ export async function loadLabs(): Promise<Lab[]> {
   const labsUrl = import.meta.env.VITE_LABS_URL;
   
   if (!labsUrl) {
-    console.log('[Labs] No VITE_LABS_URL configured, using default labs');
     labs = [...defaultLabs];
     return labs;
   }
-
-  console.log(`[Labs] Loading labs from: ${labsUrl}`);
   
   try {
     const response = await fetch(labsUrl);
@@ -221,10 +218,6 @@ export async function loadLabs(): Promise<Lab[]> {
     if (Array.isArray(data)) {
       loadedLabs = data;
     } else if (data.labs && Array.isArray(data.labs)) {
-      // LabPack format
-      if (data.name) {
-        console.log(`[Labs] Loaded lab pack: ${data.name}${data.version ? ` v${data.version}` : ''}`);
-      }
       loadedLabs = data.labs;
     } else {
       throw new Error('Invalid lab pack format: expected array or { labs: [...] }');
@@ -243,13 +236,11 @@ export async function loadLabs(): Promise<Lab[]> {
       }
     }
     
-    console.log(`[Labs] Successfully loaded ${loadedLabs.length} lab(s)`);
     labs = loadedLabs;
     return labs;
     
   } catch (error) {
     console.error('[Labs] Failed to load external labs:', error);
-    console.log('[Labs] Falling back to default labs');
     labs = [...defaultLabs];
     return labs;
   }

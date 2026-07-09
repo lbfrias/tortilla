@@ -17,63 +17,17 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $VMDir = Split-Path -Parent $ScriptDir
 . "$VMDir\config.ps1"
-
-function Write-Log {
-    param([string]$Message)
-    Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message"
-}
-
-function Write-LogError {
-    param([string]$Message)
-    Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] ERROR: $Message" -ForegroundColor Red
-}
-
-function Get-HostArchitecture {
-    $arch = $env:PROCESSOR_ARCHITECTURE
-    switch ($arch) {
-        "AMD64" { return "amd64" }
-        "ARM64" { return "arm64" }
-        default {
-            Write-LogError "Unsupported architecture: $arch"
-            exit 1
-        }
-    }
-}
+. "$ScriptDir\common.ps1"
 
 function Test-Prerequisites {
     Write-Log "Checking prerequisites..."
     
-    # Check VBoxManage
-    $vbox = Get-Command VBoxManage -ErrorAction SilentlyContinue
-    if (-not $vbox) {
-        Write-LogError "VBoxManage not found. Please install VirtualBox."
-        exit 1
-    }
+    Assert-VirtualBox
     
-    $arch = Get-HostArchitecture
-    $baseVdi = Join-Path $VMDir $CACHE_DIR "debian-13-$arch.vdi"
-    
-    if (-not (Test-Path $baseVdi)) {
-        Write-LogError "Base VDI not found: $baseVdi"
-        Write-LogError "Run download-image.ps1 first to create the base image."
-        exit 1
-    }
+    $baseVdi = Assert-BaseVdi -VMDir $VMDir
     
     # Clear stale VirtualBox media references
-    $hdds = & VBoxManage list hdds 2>$null
-    if ($hdds) {
-        $currentUuid = ""
-        foreach ($line in $hdds -split "`n") {
-            if ($line -match "^UUID:\s*(.+)$") {
-                $currentUuid = $Matches[1].Trim()
-            } elseif ($line -match "^Location:\s*(.+)$") {
-                $location = $Matches[1].Trim()
-                if ($location -eq $baseVdi) {
-                    & VBoxManage closemedium disk $currentUuid 2>$null
-                }
-            }
-        }
-    }
+    Clear-StaleMediaReferences -VdiPath $baseVdi
     
     Write-Log "Prerequisites OK"
 }
@@ -81,14 +35,13 @@ function Test-Prerequisites {
 function New-TortillaVM {
     $arch = Get-HostArchitecture
     
-    $baseVdi = Join-Path $VMDir $CACHE_DIR "debian-13-$arch.vdi"
+    $baseVdi = Get-BaseVdiPath -VMDir $VMDir
     $vmOutputDir = Join-Path $VMDir $OUTPUT_DIR $Name
     $vmVdi = Join-Path $vmOutputDir "$Name.vdi"
     $cloudInitIso = Join-Path $vmOutputDir "cloud-init.iso"
     
-    # Check if VM already exists
-    $vmInfo = & VBoxManage showvminfo $Name 2>$null
-    if ($LASTEXITCODE -eq 0) {
+    # Check if VM already exists (uses Test-VMExists from common.ps1)
+    if (Test-VMExists -Name $Name) {
         Write-LogError "VM '$Name' already exists"
         Write-LogError "Use: VBoxManage unregistervm '$Name' --delete"
         exit 1

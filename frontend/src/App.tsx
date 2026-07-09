@@ -4,20 +4,19 @@ import { Login } from './components/Login';
 import { LabPanel } from './components/LabPanel';
 import { SplitPane } from './components/SplitPane';
 import { Sidebar } from './components/Sidebar';
-import { guacamoleService } from './services/guacamole';
+import { LabLoadingSkeleton } from './components/LoadingSkeleton';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { loadLabs, defaultLabs, Lab, LabTask } from './content/labs';
 import { branding, applyBrandingStyles } from './config';
-
-interface Connection {
-  identifier: string;
-  name: string;
-}
+import { AuthProvider, useAuth, ThemeProvider, useTheme } from './contexts';
+import {
+  STORAGE_KEYS,
+  MOCK_VALIDATION_DELAY_MS,
+  MOCK_VALIDATION_PASS_RATE,
+} from './constants';
 
 type ValidationState = 'idle' | 'validating' | 'passed' | 'failed';
 type TaskValidationMap = Record<string, 'passed' | 'failed'>;
-type Theme = 'dark' | 'light';
-
-const LAB_PROGRESS_KEY = 'lab_progress';
 
 interface LabProgress {
   currentLabId: string;
@@ -25,18 +24,10 @@ interface LabProgress {
   taskValidations: TaskValidationMap;
 }
 
-function App() {
-  const [authenticated, setAuthenticated] = useState(false);
+function AppContent() {
+  const { authenticated, token, connections, selectedConnection, loading, error, login, logout, selectConnection } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [connections, setConnections] = useState<Connection[]>([]);
-  const [selectedConnection, setSelectedConnection] = useState<string | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true); // Start true for session check
-  const [error, setError] = useState<string | null>(null);
-  const [theme, setTheme] = useState<Theme>(() => {
-    const saved = localStorage.getItem('theme');
-    return (saved as Theme) || 'dark';
-  });
 
   // Labs state - loaded async
   const [labs, setLabs] = useState<Lab[]>(defaultLabs);
@@ -47,35 +38,6 @@ function App() {
   const [currentTaskIndex, setCurrentTaskIndex] = useState(0);
   const [validationState, setValidationState] = useState<ValidationState>('idle');
   const [taskValidations, setTaskValidations] = useState<TaskValidationMap>({});
-
-  // Apply branding styles on mount
-  useEffect(() => {
-    applyBrandingStyles(branding);
-  }, []);
-
-  // Try to restore session on mount
-  useEffect(() => {
-    const restoreSession = async () => {
-      try {
-        const session = await guacamoleService.restoreSession();
-        if (session) {
-          setToken(session.token);
-          setAuthenticated(true);
-          const connectionList = await guacamoleService.getConnections();
-          setConnections(connectionList);
-          if (connectionList.length > 0) {
-            setSelectedConnection(connectionList[0].identifier);
-          }
-        }
-      } catch (err) {
-        console.error('[App] Failed to restore session:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    restoreSession();
-  }, []);
 
   // Load labs on mount and restore progress
   useEffect(() => {
@@ -88,7 +50,7 @@ function App() {
           setLabs(loadedLabs);
           
           // Restore progress from localStorage
-          const savedProgress = localStorage.getItem(LAB_PROGRESS_KEY);
+          const savedProgress = localStorage.getItem(STORAGE_KEYS.LAB_PROGRESS);
           if (savedProgress) {
             try {
               const progress: LabProgress = JSON.parse(savedProgress);
@@ -128,46 +90,20 @@ function App() {
         currentTaskIndex,
         taskValidations,
       };
-      localStorage.setItem(LAB_PROGRESS_KEY, JSON.stringify(progress));
+      localStorage.setItem(STORAGE_KEYS.LAB_PROGRESS, JSON.stringify(progress));
     }
   }, [currentLab, currentTaskIndex, taskValidations, labsLoading]);
 
-  // Apply theme to document
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('theme', theme);
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme(prev => prev === 'dark' ? 'light' : 'dark');
-  };
-
   const handleLogin = async (username: string, password: string) => {
-    setLoading(true);
-    setError(null);
     try {
-      const authData = await guacamoleService.authenticate(username, password);
-      setToken(authData.authToken);
-      setAuthenticated(true);
-      const connectionList = await guacamoleService.getConnections();
-      setConnections(connectionList);
-      if (connectionList.length > 0) {
-        setSelectedConnection(connectionList[0].identifier);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed');
-    } finally {
-      setLoading(false);
+      await login(username, password);
+    } catch {
+      // Error is handled in context
     }
   };
 
   const handleLogout = () => {
-    guacamoleService.clearSession();
-    setAuthenticated(false);
-    setToken(null);
-    setConnections([]);
-    setSelectedConnection(null);
-    setError(null);
+    logout();
     setValidationState('idle');
   };
 
@@ -227,11 +163,11 @@ function App() {
     } else {
       // Mock validation for demo labs
       setTimeout(() => {
-        const passed = Math.random() > 0.3;
+        const passed = Math.random() > (1 - MOCK_VALIDATION_PASS_RATE);
         const finalState = passed ? 'passed' : 'failed';
         setValidationState(finalState);
         setTaskValidations(prev => ({ ...prev, [task.id]: finalState }));
-      }, 1500);
+      }, MOCK_VALIDATION_DELAY_MS);
     }
   };
 
@@ -248,8 +184,9 @@ function App() {
   // Show loading while checking session
   if (loading) {
     return (
-      <div className="app-loading">
-        <div className="loading-spinner"></div>
+      <div className="app-loading" role="status" aria-label="Loading application">
+        <div className="loading-spinner" aria-hidden="true"></div>
+        <span className="sr-only">Loading, please wait...</span>
       </div>
     );
   }
@@ -260,6 +197,11 @@ function App() {
 
   return (
     <div className={`app ${sidebarOpen ? 'sidebar-open' : ''}`}>
+      {/* Skip to main content link for keyboard navigation */}
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+      
       <Sidebar
         isOpen={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
@@ -267,9 +209,14 @@ function App() {
         currentLab={currentLab}
         onLabChange={handleLabChange}
       />
-      <header className="app-header" style={{ backgroundColor: branding.primaryColor }}>
+      <header className="app-header" style={{ backgroundColor: branding.primaryColor }} role="banner">
         <div className="header-left">
-          <button className="menu-btn" onClick={() => setSidebarOpen(!sidebarOpen)}>
+          <button 
+            className="menu-btn" 
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            aria-expanded={sidebarOpen}
+            aria-label={sidebarOpen ? 'Close module navigation' : 'Open module navigation'}
+          >
             {sidebarOpen ? '✕' : '☰'}
           </button>
           {branding.logoWhiteUrl ? (
@@ -283,13 +230,14 @@ function App() {
             <span className="org-logo-emoji">🌮</span>
           )}
           <h1>{branding.appName}</h1>
-          <span className="current-module">{currentLab.title}</span>
+          <span className="current-module" aria-live="polite">{currentLab.title}</span>
         </div>
         <div className="header-right">
           {connections.length > 1 && (
             <select
               value={selectedConnection || ''}
-              onChange={(e) => setSelectedConnection(e.target.value)}
+              onChange={(e) => selectConnection(e.target.value)}
+              aria-label="Select terminal connection"
             >
               {connections.map((conn) => (
                 <option key={conn.identifier} value={conn.identifier}>
@@ -301,55 +249,82 @@ function App() {
           <button 
             className="theme-toggle" 
             onClick={toggleTheme}
-            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
           >
             {theme === 'dark' ? (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <circle cx="12" cy="12" r="5"/>
                 <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
               </svg>
             ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
               </svg>
             )}
           </button>
-          <span className="connection-status">● Connected</span>
-          <button className="logout-btn" onClick={handleLogout}>
+          <span className="connection-status" role="status" aria-live="polite">● Connected</span>
+          <button 
+            className="logout-btn" 
+            onClick={handleLogout}
+            aria-label="Log out of the application"
+          >
             Logout
           </button>
         </div>
       </header>
 
-      <main className="app-main">
+      <main id="main-content" className="app-main" role="main" aria-label="Lab workspace">
         <SplitPane
           left={
-            <LabPanel
-              lab={currentLab}
-              currentTaskIndex={currentTaskIndex}
-              onTaskChange={handleTaskChange}
-              onValidate={handleValidate}
-              validationState={validationState}
-              taskValidations={taskValidations}
-            />
+            labsLoading ? (
+              <LabLoadingSkeleton />
+            ) : (
+              <ErrorBoundary>
+                <LabPanel
+                  lab={currentLab}
+                  currentTaskIndex={currentTaskIndex}
+                  onTaskChange={handleTaskChange}
+                  onValidate={handleValidate}
+                  validationState={validationState}
+                  taskValidations={taskValidations}
+                />
+              </ErrorBoundary>
+            )
           }
           right={
-            <div className="terminal-wrapper">
-              {selectedConnection && (
-                <Terminal connectionId={selectedConnection} token={token} />
-              )}
-            </div>
+            <ErrorBoundary>
+              <div className="terminal-wrapper" role="region" aria-label="Terminal">
+                {selectedConnection && (
+                  <Terminal connectionId={selectedConnection} token={token} />
+                )}
+              </div>
+            </ErrorBoundary>
           }
           defaultLeftWidth={50}
         />
       </main>
 
-      <footer className="app-footer">
+      <footer className="app-footer" role="contentinfo">
         <span>Lab: {currentLab.title}</span>
         <span>Estimated time: {currentLab.estimatedMinutes} minutes</span>
         <span>Task {currentTaskIndex + 1} of {currentLab.tasks.length}</span>
       </footer>
     </div>
+  );
+}
+
+function App() {
+  // Apply branding styles on mount
+  useEffect(() => {
+    applyBrandingStyles(branding);
+  }, []);
+
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

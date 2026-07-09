@@ -81,7 +81,12 @@ Make sure to pass along these instructions to subagents.
 | **VM Target** | `./run.sh vm-up` creates VirtualBox VMs for multi-node labs |
 | **VM Config** | `targets/vm/config.sh` (VM count, CPU, memory, disk) |
 | **Run Scripts** | `./run.sh` (Unix/macOS), `.\run.ps1` (Windows) |
+| **Branded Deployment** | `./run.sh up --brand examples/sample` (uses `branding/<name>/`) |
+| **List Brands** | `./run.sh brand-list` |
 | **Default Credentials** | `student/student` (configurable via `SSH_USER`/`SSH_PASSWORD` env vars) |
+| **Dry Run Mode** | `./run.sh --dry-run <command>` (preview commands without executing) |
+| **Verbose Mode** | `./run.sh --verbose <command>` (detailed output for debugging) |
+| **Debug Mode** | `DEBUG=1 ./run.sh <command>` (enables bash tracing) |
 
 ### Run Script Commands (run.sh / run.ps1)
 
@@ -97,9 +102,19 @@ Make sure to pass along these instructions to subagents.
 | | `vm-status` | Show VM status |
 | **VM Mgmt** | `vm-create` | Create VMs only (no Tortilla) |
 | | `vm-ssh N` | SSH into VM N |
+| **Branding** | `up --brand <name>` | Start with branding from `branding/<name>/` |
+| | `down --brand <name>` | Stop branded deployment |
+| | `vm-up --brand <name>` | Start VMs with branding |
+| | `vm-down --brand <name>` | Stop branded VM deployment |
+| | `brand-list` | List available brands |
 | **Dev** | `dev` | Start in development mode (hot reload) |
 | | `test` | Run frontend tests |
 | | `rebuild` | Rebuild frontend container |
+
+**Global Flags** (can be used with any command):
+- `--dry-run` - Preview commands without executing them
+- `--verbose` - Show detailed output during execution
+- `DEBUG=1` - Enable bash tracing for debugging scripts
 
 ---
 
@@ -147,9 +162,17 @@ Browser ──► React Frontend (:3000)
 
 | File | Purpose |
 |------|---------|
-| `App.tsx` | Root component: auth, theme, sidebar, lab state management |
+| `App.tsx` | Root component: wraps providers, sidebar, lab state management |
 | `App.css` | Global styles, header (orange), footer, sidebar-open transitions |
 | `main.tsx` | React entry point |
+| `constants.ts` | Centralized constants (storage keys, timeouts, defaults) |
+
+### Context Providers (`frontend/src/contexts/`)
+
+| File | Purpose |
+|------|---------|
+| `AuthContext.tsx` | Authentication state provider (token, connections, login/logout) |
+| `ThemeContext.tsx` | Theme state provider (dark/light mode, persistence) |
 
 ### Frontend Build Config (`frontend/`)
 
@@ -176,6 +199,8 @@ Browser ──► React Frontend (:3000)
 | `Sidebar.tsx` | Module navigation drawer | `isOpen`, `labs[]`, `currentLab`, slides in, pushes content |
 | `Sidebar.css` | Sidebar styles | Slide animation, module list |
 | `Login.tsx` | Auth form | Calls `guacamoleService.authenticate()` |
+| `ErrorBoundary.tsx` | Error boundary wrapper | Catches render errors, shows fallback UI |
+| `LoadingSkeleton.tsx` | Loading state placeholders | Animated skeleton for async content |
 
 ### Content & Services (`frontend/src/`)
 
@@ -192,7 +217,10 @@ Browser ──► React Frontend (:3000)
 | File | Purpose |
 |------|---------|
 | `setup.ts` | Test setup (jest-dom matchers, global mocks) |
-| `components/*.test.tsx` | Component tests (Login, Sidebar, LabPanel, etc.) |
+| `App.test.tsx` | Root component integration tests |
+| `components/*.test.tsx` | Component tests (Login, Sidebar, LabPanel, ErrorBoundary, etc.) |
+| `contexts/AuthContext.test.tsx` | Auth context provider tests |
+| `contexts/ThemeContext.test.tsx` | Theme context provider tests |
 | `config/branding.test.ts` | Branding config tests |
 | `content/labs.test.ts` | Lab loader tests |
 | `services/guacamole.test.ts` | Guacamole service tests |
@@ -209,7 +237,22 @@ Browser ──► React Frontend (:3000)
 | `targets/vm/config.ps1` | VM configuration for Windows |
 | `targets/vm/scripts/*.sh` | VM lifecycle scripts (create, destroy, register) |
 | `targets/vm/scripts/*.ps1` | VM scripts for Windows |
+| `targets/vm/scripts/common.sh` | Shared VM functions (logging, SSH utils, validation) |
+| `targets/vm/scripts/common.ps1` | Shared VM functions for Windows PowerShell |
 | `targets/vm/cloud-init/*.template` | Cloud-init templates for VM provisioning |
+
+### Documentation (`docs/`)
+
+| File | Purpose |
+|------|---------|
+| `docs/API.md` | Validation API endpoint documentation |
+| `docs/LAB_AUTHORING.md` | Guide for creating lab content |
+
+### Architecture Documentation
+
+| File | Purpose |
+|------|---------|
+| `ARCHITECTURE.md` | High-level architecture overview and design decisions |
 
 ### Labs & Branding
 
@@ -225,24 +268,41 @@ Browser ──► React Frontend (:3000)
 
 ## State Management
 
-All state is in `App.tsx` using React hooks:
+State is managed via React Context providers, with `App.tsx` composing them:
+
+### Context Providers
 
 ```typescript
-// Auth (persisted to localStorage via guacamoleService)
-const [authenticated, setAuthenticated] = useState(false);
-const [token, setToken] = useState<string | null>(null);
-const [connections, setConnections] = useState<Connection[]>([]);
-const [selectedConnection, setSelectedConnection] = useState<string | null>(null);
+// AuthContext - Authentication state
+const { authenticated, token, connections, selectedConnection, login, logout } = useAuth();
 
+// ThemeContext - Theme state
+const { theme, toggleTheme } = useTheme();
+```
+
+### App-level State (in `App.tsx`)
+
+```typescript
 // UI
 const [sidebarOpen, setSidebarOpen] = useState(false);
-const [theme, setTheme] = useState<Theme>('dark'); // persisted to localStorage
 
 // Lab Progress (persisted to localStorage)
 const [currentLab, setCurrentLab] = useState<Lab>(labs[0]);
 const [currentTaskIndex, setCurrentTaskIndex] = useState(0);
 const [validationState, setValidationState] = useState<ValidationState>('idle');
 const [taskValidations, setTaskValidations] = useState<TaskValidationMap>({}); // per-task pass/fail
+```
+
+### Provider Hierarchy
+
+```
+<ThemeProvider>
+  <AuthProvider>
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
+  </AuthProvider>
+</ThemeProvider>
 ```
 
 ### Persistence
@@ -461,6 +521,9 @@ Docker (Guacamole):
 | `VM_DISK_SIZE_MB` | `10240` | Max disk size (dynamically allocated) |
 | `VM_SSH_PORT_START` | `2210` | Starting SSH port |
 | `VM_INTERNAL_IP_PREFIX` | `192.168.100` | Internal network prefix |
+| `PARALLEL_VM_CREATION` | `true` | Create VMs in parallel (faster but more resource-intensive) |
+| `SSH_TIMEOUT_SECONDS` | `300` | Timeout for SSH readiness check |
+| `SSH_RETRY_INTERVAL` | `5` | Seconds between SSH connection retries |
 
 ### Cloud-Init Template
 
@@ -561,6 +624,36 @@ frontend/tests/
 ```
 3. Vite hot-reloads automatically
 
+### Running Branded Deployment
+
+Use the `--brand` flag to run with custom branding:
+
+```bash
+# List available brands
+./run.sh brand-list
+
+# Container target with branding
+./run.sh up --brand examples/sample
+./run.sh down --brand examples/sample
+
+# VM target with branding
+./run.sh vm-up --brand examples/sample
+./run.sh vm-down --brand examples/sample
+```
+
+Branding folder structure (`branding/<name>/`):
+```
+branding/<name>/
+├── config.env           # Branding variables (APP_NAME, PRIMARY_COLOR, etc.)
+├── docker-compose.yml   # Extends base compose with branded overrides
+├── logo.txt             # ASCII logo for terminal (container/VM)
+└── public/              # Custom assets
+    ├── images/          # Logo files
+    └── fonts/           # Custom fonts (optional)
+```
+
+The branded `docker-compose.yml` uses `include` + `extends` to inherit from base configuration. See `branding/README.md` for details.
+
 ### Modifying Styles
 
 1. **Theme colors**: Edit `frontend/src/styles/theme.css`
@@ -619,6 +712,10 @@ docker compose logs -f test-ssh    # SSH container
 8. **Branding**: Colors/fonts are applied at runtime via `applyBrandingStyles()` in App.tsx. Header color uses inline style from `branding.primaryColor`.
 
 9. **Credentials**: Default login is `student/student` for both web app and SSH targets. Configurable via `SSH_USER` and `SSH_PASSWORD` environment variables. After changing, run `docker compose down -v && docker compose up -d` to reset the database.
+
+10. **Health checks**: Docker services include health checks. Wait for healthy status before running tests: `docker compose up -d --wait`.
+
+11. **Bash 3.2 compatibility**: macOS ships with Bash 3.2. VM scripts avoid associative arrays (`declare -A`) and use POSIX-compatible alternatives (indexed arrays, case statements) for portability.
 
 ---
 

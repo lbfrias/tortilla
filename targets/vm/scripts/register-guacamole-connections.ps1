@@ -1,5 +1,9 @@
 # Register VM SSH connections with Guacamole
-# Usage: .\register-guacamole-connections.ps1
+# Usage: .\register-guacamole-connections.ps1 [-ComposeArgs @('-f', 'docker-compose.vm.yml')]
+
+param(
+    [string[]]$ComposeArgs = @('-f', 'docker-compose.vm.yml')
+)
 
 $ErrorActionPreference = "Stop"
 
@@ -8,6 +12,7 @@ $VMDir = Split-Path -Parent $ScriptDir
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $VMDir)
 
 . "$VMDir\config.ps1"
+. "$ScriptDir\common.ps1"
 
 Write-Host "Registering VMs with Guacamole..."
 Write-Host ""
@@ -15,21 +20,21 @@ Write-Host ""
 Set-Location $RepoRoot
 
 # Remove default test-server connection
-docker compose -f docker-compose.vm.yml exec -T postgres psql -U guacamole_user -d guacamole_db -q -c `
+docker compose @ComposeArgs exec -T postgres psql -U guacamole_user -d guacamole_db -q -c `
     "DELETE FROM guacamole_connection WHERE connection_name = 'test-server';" 2>$null
 
 $registeredCount = 0
 
+# Register VMs using helper functions from common.ps1
 for ($i = 1; $i -le $VM_COUNT; $i++) {
-    $name = "$VM_NAME_PREFIX-$i"
+    $name = Get-VMName -Index $i
     
-    # Check if VM exists
-    $vmInfo = & VBoxManage showvminfo $name 2>$null
-    if ($LASTEXITCODE -ne 0) {
+    # Check if VM exists (uses Test-VMExists from common.ps1)
+    if (-not (Test-VMExists -Name $name)) {
         continue
     }
     
-    $sshPort = $VM_SSH_PORT_START + $i - 1
+    $sshPort = Get-SSHPort -Index $i
     $connName = "Tortilla Node $i"
     $registeredCount++
     
@@ -70,7 +75,7 @@ BEGIN
 END `$`$;
 "@
     
-    $sql | docker compose -f docker-compose.vm.yml exec -T postgres psql -U guacamole_user -d guacamole_db -q
+    $sql | docker compose @ComposeArgs exec -T postgres psql -U guacamole_user -d guacamole_db -q
 }
 
 if ($registeredCount -eq 0) {
@@ -82,5 +87,5 @@ Write-Host ""
 Write-Host "✅ $registeredCount VM(s) registered with Guacamole!" -ForegroundColor Green
 Write-Host ""
 Write-Host "Available connections:"
-docker compose -f docker-compose.vm.yml exec -T postgres psql -U guacamole_user -d guacamole_db -t -c `
+docker compose @ComposeArgs exec -T postgres psql -U guacamole_user -d guacamole_db -t -c `
     "SELECT connection_name FROM guacamole_connection;"

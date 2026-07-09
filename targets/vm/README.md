@@ -110,6 +110,7 @@ VM_COUNT=5 SSH_USER=admin SSH_PASSWORD=secret ./run.sh vm-up
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `VM_COUNT` | `3` | Number of VMs to create |
+| `PARALLEL_VM_CREATION` | `false` | Create VMs concurrently (faster for 5+ VMs) |
 | `VM_CPUS` | `2` | CPUs per VM |
 | `VM_MEMORY_MB` | `2048` | Memory per VM (MB) |
 | `VM_DISK_SIZE_MB` | `10240` | Max disk size per VM (10GB, grows dynamically) |
@@ -118,8 +119,49 @@ VM_COUNT=5 SSH_USER=admin SSH_PASSWORD=secret ./run.sh vm-up
 | `VM_INTERNAL_IP_PREFIX` | `192.168.100` | Internal network prefix |
 | `SSH_USER` | `student` | Username for VM SSH access |
 | `SSH_PASSWORD` | `student` | Password for VM SSH access |
+| `SSH_TIMEOUT_SECONDS` | `300` | Max wait time for SSH availability (5 minutes) |
+| `SSH_RETRY_INTERVAL` | `5` | Seconds between SSH retry attempts |
 | `WELCOME_MESSAGE` | `Welcome to Tortilla...` | Message shown on login |
 | `LOGO_FILE` | *(none)* | Path to ASCII art logo file |
+
+### Parallel VM Creation
+
+For larger deployments (5+ VMs), enable parallel creation for faster setup:
+
+```bash
+# Enable parallel creation
+PARALLEL_VM_CREATION=true VM_COUNT=5 ./run.sh vm-up
+```
+
+**Trade-offs:**
+- **Sequential (default):** Safer, easier to debug, lower resource usage
+- **Parallel:** Faster for many VMs, but uses more CPU/disk I/O during creation
+
+**Note:** Parallel mode still validates disk space before starting and rolls back all VMs on failure.
+
+### Rollback on Failure
+
+VM creation includes automatic rollback on failure:
+
+1. **Disk space validation** - Checks available space before starting
+2. **Progress tracking** - Tracks which VMs were created in the current run
+3. **Automatic cleanup** - On error or Ctrl+C, rolls back only newly created VMs
+4. **Existing VMs preserved** - Pre-existing VMs are not affected by rollback
+
+Example rollback scenario:
+```
+Creating VM 1... OK
+Creating VM 2... OK  
+Creating VM 3... FAILED (disk full)
+→ Rolling back VM 2
+→ Rolling back VM 1
+→ System restored to clean state
+```
+
+To manually clean up after a failed run:
+```bash
+./run.sh vm-clean
+```
 
 ### Branding
 
@@ -146,6 +188,20 @@ VM disks are **dynamically allocated** - they only consume actual used space:
 | 30GB total (3 VMs × 10GB) | ~4.5GB total |
 
 Disks grow as data is written inside the VM.
+
+**Disk Space Validation:** Before creating VMs, the script checks available disk space and warns if:
+- Space is **insufficient** (less than required) → creation blocked
+- Space is **low** (less than 2× required) → warning shown, creation proceeds
+
+```bash
+# Example output:
+# Checking available disk space...
+#   VirtualBox folder:   /Users/you/VirtualBox VMs
+#   Available space:     50000MB
+#   Required space:      31000MB (3 VMs × 10240MB + 500MB buffer)
+#   Recommended space:   62000MB (2× required for safety)
+#   Status:              OK (sufficient space available)
+```
 
 ## SSH Access
 
@@ -186,19 +242,23 @@ ssh student@192.168.100.13   # SSH to VM 3
 
 ```
 vm/                                   # In repository
-├── config.sh                         # Configuration variables
+├── config.sh                         # Configuration variables (bash)
+├── config.ps1                        # Configuration variables (PowerShell)
 ├── README.md                         # This file
 ├── cloud-init/
 │   ├── user-data.template            # Cloud-init config (users, packages, etc.)
 │   └── meta-data.template            # Instance metadata
 └── scripts/
-    ├── download-image.sh             # Download & convert Debian image
-    ├── create-vm.sh                  # Create single VM
-    ├── create-vms.sh                 # Create all VMs
-    ├── generate-cloud-init.sh        # Generate cloud-init ISO
-    ├── wait-for-ssh.sh               # Wait for VM SSH availability
-    ├── register-guacamole-connections.sh  # Register VMs in Guacamole
-    └── teardown.sh                   # Destroy all VMs
+    ├── common.sh                     # Shared library (bash) - logging, validation, helpers
+    ├── common.ps1                    # Shared library (PowerShell)
+    ├── download-image.sh/.ps1        # Download & convert Debian image
+    ├── create-vm.sh/.ps1             # Create single VM
+    ├── create-vms.sh/.ps1            # Create all VMs (supports parallel mode)
+    ├── generate-cloud-init.sh/.ps1   # Generate cloud-init ISO
+    ├── wait-for-ssh.sh/.ps1          # Wait for VM SSH availability
+    ├── register-guacamole-connections.sh/.ps1  # Register VMs in Guacamole
+    ├── unregister-guacamole-connections.sh/.ps1  # Remove VMs from Guacamole
+    └── teardown.sh/.ps1              # Destroy all VMs
 
 ~/.tortilla/vm/                       # On host (outside repo)
 ├── cache/                            # Downloaded images (~3GB each)
@@ -211,6 +271,29 @@ vm/                                   # In repository
 ```
 
 **Note:** VM images are stored in `~/.tortilla/vm/` (not in the repository) so the repo can be copied without large files. Override with `TORTILLA_HOME` environment variable.
+
+### Shared Library (common.sh / common.ps1)
+
+Scripts share a common library (`scripts/common.sh` for bash, `scripts/common.ps1` for PowerShell) that provides:
+
+| Category | Functions | Purpose |
+|----------|-----------|---------|
+| **Logging** | `log`, `log_error`, `log_warn`, `log_section` | Timestamped, colorized output |
+| **Architecture** | `detect_arch` / `Get-HostArchitecture` | Normalize to amd64/arm64 |
+| **VM Naming** | `get_vm_name`, `get_ssh_port`, `get_vm_ip` | Calculate names/IPs from index |
+| **Validation** | `require_virtualbox`, `vm_exists`, `get_vm_state` | Check prerequisites and VM state |
+| **Docker** | `container_running` | Check if Docker containers are running |
+| **Path Utilities** | `get_vm_dir`, `get_repo_root` | Resolve script paths |
+
+Source the library at the start of scripts:
+```bash
+# Bash
+source "${SCRIPT_DIR}/common.sh"
+```
+```powershell
+# PowerShell
+. "$ScriptDir\common.ps1"
+```
 
 ## Customizing VMs
 
@@ -269,6 +352,9 @@ VMs need ~30 seconds after boot for cloud-init to complete:
 
 # Manually test SSH
 ssh -p 2210 -o ConnectTimeout=5 student@localhost
+
+# Increase timeout for slow systems (default: 300s)
+SSH_TIMEOUT_SECONDS=600 SSH_RETRY_INTERVAL=10 ./run.sh vm-up
 ```
 
 ### Port conflicts

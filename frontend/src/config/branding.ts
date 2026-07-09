@@ -14,6 +14,7 @@
  * - VITE_FAVICON_URL: URL to favicon (default: "/favicon.ico")
  * - VITE_FONT_DISPLAY: Display font family (default: system fonts)
  * - VITE_FONT_BODY: Body font family (default: system fonts)
+ * - VITE_FONT_MONO: Monospace font family for code/terminal (default: "JetBrains Mono", "Fira Code")
  */
 
 export interface BrandingConfig {
@@ -157,8 +158,35 @@ export function applyBrandingStyles(config: BrandingConfig): void {
   root.style.setProperty('--font-body', config.fontBody);
   root.style.setProperty('--font-mono', config.fontMono);
   
-  // Glow effects using primary color
+  // RGB values for CSS rgba() usage
   const primaryRgb = hexToRgb(config.primaryColor);
+  const secondaryRgb = hexToRgb(config.secondaryColor);
+  const successRgb = hexToRgb(config.successColor);
+  const warningRgb = hexToRgb(config.warningColor);
+  const errorRgb = hexToRgb(config.errorColor);
+  const infoRgb = hexToRgb(config.infoColor);
+  
+  // Set RGB variables for use with rgba()
+  if (primaryRgb) {
+    root.style.setProperty('--color-accent-rgb', primaryRgb);
+  }
+  if (secondaryRgb) {
+    root.style.setProperty('--color-secondary-rgb', secondaryRgb);
+  }
+  if (successRgb) {
+    root.style.setProperty('--color-success-rgb', successRgb);
+  }
+  if (warningRgb) {
+    root.style.setProperty('--color-warning-rgb', warningRgb);
+  }
+  if (errorRgb) {
+    root.style.setProperty('--color-error-rgb', errorRgb);
+  }
+  if (infoRgb) {
+    root.style.setProperty('--color-info-rgb', infoRgb);
+  }
+  
+  // Glow effects using primary color
   if (primaryRgb) {
     root.style.setProperty('--shadow-glow-sm', `0 0 8px rgba(${primaryRgb}, 0.3)`);
     root.style.setProperty('--shadow-glow-md', `0 0 16px rgba(${primaryRgb}, 0.5)`);

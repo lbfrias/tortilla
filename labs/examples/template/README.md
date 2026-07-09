@@ -9,7 +9,7 @@ This is a starter template for creating new lab packs.
    cp -r labs/examples/template labs/my-lab-pack
    ```
 
-2. Edit `labs.json`:
+2. Edit `labs.yaml`:
    - Update the `id`, `name`, and `description`
    - Replace the example lab with your content
    - Add tasks with instructions, hints, and validation
@@ -25,7 +25,7 @@ This is a starter template for creating new lab packs.
 
 | File | Description |
 |------|-------------|
-| `labs.json` | Lab pack definition (required) |
+| `labs.yaml` | Lab pack definition (required) |
 | `README.md` | Documentation for your lab pack |
 
 ## Documentation

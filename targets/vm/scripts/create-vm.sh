@@ -5,24 +5,16 @@
 #
 set -euo pipefail
 
-# Get script directory and source config
+# Get script directory and source config + common functions
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VM_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 source "${VM_DIR}/config.sh"
+source "${SCRIPT_DIR}/common.sh"
 
 # Default values
 VM_NAME=""
 SSH_PORT=""
 VM_IP=""
-
-# Logging with timestamps
-log() {
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"
-}
-
-log_error() {
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERROR: $*" >&2
-}
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -74,42 +66,14 @@ if [[ -z "$VM_IP" ]]; then
     exit 1
 fi
 
-# Detect architecture
-detect_arch() {
-    local arch
-    arch=$(uname -m)
-    case "${arch}" in
-        x86_64)
-            echo "amd64"
-            ;;
-        arm64|aarch64)
-            echo "arm64"
-            ;;
-        *)
-            log_error "Unsupported architecture: ${arch}"
-            exit 1
-            ;;
-    esac
-}
-
 # Check prerequisites
 check_prerequisites() {
     log "Checking prerequisites..."
     
-    if ! command -v VBoxManage &>/dev/null; then
-        log_error "VBoxManage not found. Please install VirtualBox."
-        exit 1
-    fi
+    require_virtualbox || exit 1
     
-    local arch
-    arch=$(detect_arch)
-    local base_vdi="${CACHE_DIR}/debian-13-${arch}.vdi"
-    
-    if [[ ! -f "$base_vdi" ]]; then
-        log_error "Base VDI not found: $base_vdi"
-        log_error "Run download-image.sh first to create the base image."
-        exit 1
-    fi
+    local base_vdi
+    base_vdi=$(require_base_vdi) || exit 1
     
     # Clear stale VirtualBox media references for this VDI
     # This handles UUID mismatches after re-downloading images
@@ -182,7 +146,9 @@ create_vm() {
         --boot1 disk \
         --boot2 dvd \
         --boot3 none \
-        --boot4 none
+        --boot4 none \
+        --usb on \
+        --usbxhci on
     
     # Configure network:
     # - NIC1: NAT with port forwarding (for SSH from host)

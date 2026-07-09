@@ -11,6 +11,7 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $VMDir = Split-Path -Parent $ScriptDir
 . "$VMDir\config.ps1"
+. "$ScriptDir\common.ps1"
 
 # Track cleanup
 $script:DeletedVMs = @()
@@ -18,42 +19,10 @@ $script:SkippedVMs = @()
 $script:CleanedOutput = $false
 $script:CleanedCache = $false
 
-function Write-Log {
-    param([string]$Message)
-    Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message"
-}
-
-function Write-LogError {
-    param([string]$Message)
-    Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] ERROR: $Message" -ForegroundColor Red
-}
-
-function Write-Section {
-    param([string]$Title)
-    Write-Host ""
-    Write-Host "==============================================" -ForegroundColor Yellow
-    Write-Host $Title -ForegroundColor Yellow
-    Write-Host "==============================================" -ForegroundColor Yellow
-    Write-Host ""
-}
-
-function Test-VMExists {
-    param([string]$VmName)
-    $result = & VBoxManage showvminfo $VmName 2>$null
-    return $LASTEXITCODE -eq 0
-}
-
-function Stop-VMPower {
-    param([string]$VmName)
-    Write-Log "Powering off VM: $VmName"
-    & VBoxManage controlvm $VmName poweroff 2>$null
-    Start-Sleep -Seconds 2
-}
-
 function Remove-VM {
     param([string]$VmName)
     
-    if (-not (Test-VMExists $VmName)) {
+    if (-not (Test-VMExists -Name $VmName)) {
         Write-Log "VM does not exist, skipping: $VmName"
         $script:SkippedVMs += $VmName
         return
@@ -72,6 +41,13 @@ function Remove-VM {
     } else {
         Write-LogError "Failed to delete VM: $VmName - $result"
     }
+}
+
+function Stop-VMPower {
+    param([string]$VmName)
+    Write-Log "Powering off VM: $VmName"
+    & VBoxManage controlvm $VmName poweroff 2>$null
+    Start-Sleep -Seconds 2
 }
 
 function Clear-OrphanedMedia {
@@ -151,7 +127,7 @@ function Clear-CacheDirectory {
 }
 
 function Write-Summary {
-    Write-Section "TEARDOWN SUMMARY"
+    Write-Section -Title "TEARDOWN SUMMARY" -Color "Yellow"
     
     Write-Host "VMs Deleted: $($script:DeletedVMs.Count)"
     foreach ($vm in $script:DeletedVMs) {
@@ -195,7 +171,7 @@ function Write-Summary {
 }
 
 function Start-Main {
-    Write-Section "TORTILLA LAB TEARDOWN"
+    Write-Section -Title "TORTILLA LAB TEARDOWN" -Color "Yellow"
     
     Write-Log "Configuration:"
     Write-Log "  VM count: $VM_COUNT"
@@ -203,23 +179,23 @@ function Start-Main {
     Write-Log "  Keep images: $KeepImages"
     Write-Log "  Remove network: $RemoveNetwork"
     
-    # Build list of VMs
+    # Build list of VMs using helper function from common.ps1
     $vmList = @()
     for ($i = 1; $i -le $VM_COUNT; $i++) {
-        $vmList += "$VM_NAME_PREFIX-$i"
+        $vmList += Get-VMName -Index $i
     }
     
-    Write-Section "DELETING VMs"
+    Write-Section -Title "DELETING VMs" -Color "Yellow"
     
     foreach ($vmName in $vmList) {
         Remove-VM $vmName
     }
     
-    Write-Section "CLEANING VIRTUALBOX REGISTRY"
+    Write-Section -Title "CLEANING VIRTUALBOX REGISTRY" -Color "Yellow"
     
     Clear-OrphanedMedia
     
-    Write-Section "CLEANING UP FILES"
+    Write-Section -Title "CLEANING UP FILES" -Color "Yellow"
     
     Clear-OutputDirectory
     

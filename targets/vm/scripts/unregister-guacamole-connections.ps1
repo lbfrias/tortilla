@@ -8,8 +8,9 @@ $VMDir = Split-Path -Parent $ScriptDir
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $VMDir)
 
 . "$VMDir\config.ps1"
+. "$ScriptDir\common.ps1"
 
-Write-Host "Unregistering VMs from Guacamole..."
+Write-Log "Unregistering VMs from Guacamole..."
 Write-Host ""
 
 Set-Location $RepoRoot
@@ -32,7 +33,7 @@ if ($connections) {
 }
 
 # Delete connections
-Write-Host "Deleting Tortilla Node connections..."
+Write-Log "Deleting Tortilla Node connections..."
 
 $sql = @"
 -- Remove all Tortilla lab VM connections

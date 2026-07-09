@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Register VM SSH connections with Guacamole
-# Usage: register-guacamole-connections.sh
+# Usage: register-guacamole-connections.sh [compose-args]
+# Example: register-guacamole-connections.sh "--env-file branding/sample/config.env -f branding/sample/docker-compose.vm.yml"
 #
 
 set -euo pipefail
@@ -11,6 +12,14 @@ VM_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${VM_DIR}/../.." && pwd)"
 
 source "${VM_DIR}/config.sh"
+source "${SCRIPT_DIR}/common.sh"
+
+# Accept compose args as parameter, default to base VM compose
+# Store as array for proper handling
+COMPOSE_ARGS="${1:--f docker-compose.vm.yml}"
+
+# Parse compose args into array
+read -ra COMPOSE_ARGS_ARRAY <<< "$COMPOSE_ARGS"
 
 echo "Registering VMs with Guacamole..."
 echo ""
@@ -18,27 +27,28 @@ echo ""
 cd "$REPO_ROOT"
 
 # Remove default test-server connection (not used with VMs)
-docker compose -f docker-compose.vm.yml exec -T postgres psql -U guacamole_user -d guacamole_db -q -c \
+docker compose "${COMPOSE_ARGS_ARRAY[@]}" exec -T postgres psql -U guacamole_user -d guacamole_db -q -c \
     "DELETE FROM guacamole_connection WHERE connection_name = 'test-server';" 2>/dev/null || true
 
-# Only register VMs that actually exist
+# Only register VMs that actually exist (uses vm_exists from common.sh)
 registered_count=0
 for ((i=1; i<=VM_COUNT; i++)); do
-    name="${VM_NAME_PREFIX}-${i}"
+    name=$(get_vm_name "$i")
     
     # Check if VM exists in VirtualBox
-    if ! VBoxManage showvminfo "$name" &>/dev/null; then
+    if ! vm_exists "$name"; then
         continue
     fi
     
-    ssh_port=$((VM_SSH_PORT_START + i - 1))
+    ssh_port=$(get_ssh_port "$i")
     conn_name="Tortilla Node ${i}"
     registered_count=$((registered_count + 1))
     
     echo "  - $conn_name (host.docker.internal:$ssh_port)"
     
-    # Delete existing connection if it exists, then insert fresh
-    docker compose -f docker-compose.vm.yml exec -T postgres psql -U guacamole_user -d guacamole_db -q << EOSQL
+    # Build SQL and execute via file to avoid heredoc issues
+    sql_file=$(mktemp)
+    cat > "$sql_file" << EOSQL
 -- Delete existing connection (cascade deletes parameters and permissions)
 DELETE FROM guacamole_connection WHERE connection_name = '$conn_name';
 
@@ -73,6 +83,10 @@ BEGIN
     END IF;
 END \$\$;
 EOSQL
+    
+    # Execute the SQL file
+    cat "$sql_file" | docker compose "${COMPOSE_ARGS_ARRAY[@]}" exec -T postgres psql -U guacamole_user -d guacamole_db -q
+    rm -f "$sql_file"
 
 done
 
@@ -85,5 +99,5 @@ echo ""
 echo "✅ $registered_count VM(s) registered with Guacamole!"
 echo ""
 echo "Available connections:"
-docker compose -f docker-compose.vm.yml exec -T postgres psql -U guacamole_user -d guacamole_db -t -c \
+docker compose "${COMPOSE_ARGS_ARRAY[@]}" exec -T postgres psql -U guacamole_user -d guacamole_db -t -c \
     "SELECT connection_name FROM guacamole_connection;"

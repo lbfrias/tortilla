@@ -6,27 +6,123 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $VMDir = Split-Path -Parent $ScriptDir
 . "$VMDir\config.ps1"
+. "$ScriptDir\common.ps1"
 
 # Track created VMs
 $script:CreatedVMs = @()
 
-function Write-Log {
-    param([string]$Message)
-    Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message"
+# Track VMs created in THIS run (for rollback on failure)
+$script:VMsCreatedThisRun = @()
+
+# Flag to prevent recursive cleanup
+$script:CleanupInProgress = $false
+$script:FailedVMs = @()
+
+function Invoke-Rollback {
+    if ($script:CleanupInProgress) {
+        return
+    }
+    $script:CleanupInProgress = $true
+
+    if ($script:VMsCreatedThisRun.Count -eq 0) {
+        Write-Log "No VMs to roll back"
+        return
+    }
+
+    Write-Section -Title "ROLLBACK: Cleaning up VMs created during this run" -Color "Yellow"
+    Write-LogError "VM creation failed - rolling back $($script:VMsCreatedThisRun.Count) VM(s)"
+
+    $rollbackFailed = $false
+
+    foreach ($vm in $script:VMsCreatedThisRun) {
+        Write-Log "Rolling back VM: $($vm.Name)"
+
+        # Check if VM exists (uses Test-VMExists from common.ps1)
+        if (Test-VMExists -Name $vm.Name) {
+            # Power off VM
+            & VBoxManage controlvm $vm.Name poweroff 2>$null
+            Start-Sleep -Seconds 2
+
+            # Unregister and delete
+            $result = & VBoxManage unregistervm $vm.Name --delete 2>&1
+            if ($LASTEXITCODE -eq 0) {
+                Write-Log "Successfully rolled back: $($vm.Name)"
+            } else {
+                Write-LogError "Failed to roll back VM: $($vm.Name)"
+                $rollbackFailed = $true
+            }
+        }
+    }
+
+    if ($rollbackFailed) {
+        Write-LogError "Some VMs could not be rolled back. Manual cleanup may be required."
+        Write-LogError "Run: .\run.ps1 vm-clean"
+    } else {
+        Write-Log "Rollback complete - system restored to clean state"
+    }
 }
 
-function Write-LogError {
+function Write-LogWarning {
     param([string]$Message)
-    Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] ERROR: $Message" -ForegroundColor Red
+    Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] WARNING: $Message" -ForegroundColor Yellow
 }
 
-function Write-Section {
-    param([string]$Title)
-    Write-Host ""
-    Write-Host "==============================================" -ForegroundColor Cyan
-    Write-Host $Title -ForegroundColor Cyan
-    Write-Host "==============================================" -ForegroundColor Cyan
-    Write-Host ""
+function Test-DiskSpace {
+    Write-Log "Checking available disk space..."
+    
+    # Get VirtualBox default machine folder
+    $vboxProps = & VBoxManage list systemproperties 2>$null
+    $vboxFolder = ($vboxProps | Where-Object { $_ -match "Default machine folder:" }) -replace "Default machine folder:\s*", ""
+    
+    if (-not $vboxFolder) {
+        Write-LogWarn "Could not determine VirtualBox machine folder, skipping disk space check"
+        return $true
+    }
+    
+    # Find the drive letter from the VirtualBox folder path
+    $checkPath = $vboxFolder
+    while (-not (Test-Path $checkPath) -and $checkPath.Length -gt 3) {
+        $checkPath = Split-Path -Parent $checkPath
+    }
+    
+    if (-not $checkPath -or $checkPath.Length -lt 2) {
+        $checkPath = $env:USERPROFILE
+    }
+    
+    # Get drive letter
+    $driveLetter = (Resolve-Path $checkPath).Path.Substring(0, 1)
+    
+    # Get available space in MB using Get-PSDrive
+    try {
+        $drive = Get-PSDrive -Name $driveLetter -ErrorAction Stop
+        $availableMB = [math]::Floor($drive.Free / 1MB)
+    } catch {
+        Write-LogWarn "Could not determine available disk space, skipping check"
+        return $true
+    }
+    
+    # Calculate required space: VM_COUNT * VM_DISK_SIZE_MB + 500MB buffer for ISO/temp files
+    $isoBufferMB = 500
+    $requiredMB = ($VM_COUNT * $VM_DISK_SIZE_MB) + $isoBufferMB
+    $safetyMarginMB = $requiredMB * 2
+    
+    Write-Log "  VirtualBox folder:   $vboxFolder"
+    Write-Log "  Available space:     ${availableMB}MB"
+    Write-Log "  Required space:      ${requiredMB}MB ($VM_COUNT VMs x ${VM_DISK_SIZE_MB}MB + ${isoBufferMB}MB buffer)"
+    Write-Log "  Recommended space:   ${safetyMarginMB}MB (2x required for safety)"
+    
+    if ($availableMB -lt $requiredMB) {
+        Write-LogError "Insufficient disk space! Available: ${availableMB}MB, Required: ${requiredMB}MB"
+        Write-LogError "Free up space or reduce VM_COUNT/VM_DISK_SIZE_MB"
+        return $false
+    } elseif ($availableMB -lt $safetyMarginMB) {
+        Write-LogWarn "Low disk space! Available: ${availableMB}MB, Recommended: ${safetyMarginMB}MB"
+        Write-LogWarn "VM creation will proceed, but consider freeing up space for reliable operation"
+    } else {
+        Write-Log "  Status:              OK (sufficient space available)"
+    }
+    
+    return $true
 }
 
 function Get-HostArchitecture {
@@ -39,8 +135,7 @@ function Get-HostArchitecture {
 }
 
 function Confirm-BaseImage {
-    $arch = Get-HostArchitecture
-    $baseVdi = Join-Path $VMDir $CACHE_DIR "debian-13-$arch.vdi"
+    $baseVdi = Get-BaseVdiPath -VMDir $VMDir
     
     if (-not (Test-Path $baseVdi)) {
         Write-Section "Base image not found, downloading..."
@@ -54,33 +149,147 @@ function New-SingleVM {
     param(
         [string]$Name,
         [int]$SshPort,
-        [string]$VmIp
+        [string]$VmIp,
+        [bool]$Silent = $false
     )
     
-    Write-Section "Creating VM: $Name"
-    
-    # Check if VM exists
-    $vmInfo = & VBoxManage showvminfo $Name --machinereadable 2>$null
-    if ($LASTEXITCODE -eq 0) {
-        # VM exists - check if it's running or powered off
-        $stateLine = $vmInfo | Where-Object { $_ -match '^VMState=' }
-        $vmState = if ($stateLine -match 'VMState="([^"]+)"') { $matches[1] } else { "unknown" }
-        
-        if ($vmState -eq "poweroff") {
-            Write-Log "VM '$Name' is powered off, starting..."
-            & VBoxManage startvm $Name --type headless
-        } elseif ($vmState -eq "running") {
-            Write-Log "VM '$Name' already exists and is running, skipping..."
-        } else {
-            Write-Log "VM '$Name' already exists (state: $vmState), skipping..."
-        }
-        $script:CreatedVMs += @{ Name = $Name; SshPort = $SshPort; VmIp = $VmIp }
-        return
+    if (-not $Silent) {
+        Write-Section -Title "Creating VM: $Name"
     }
     
-    & "$ScriptDir\create-vm.ps1" -Name $Name -SshPort $SshPort -VmIp $VmIp
+    # Check if VM exists (uses Test-VMExists and Get-VMState from common.ps1)
+    if (Test-VMExists -Name $Name) {
+        $vmState = Get-VMState -Name $Name
+        
+        if ($vmState -eq "poweroff") {
+            if (-not $Silent) { Write-Log "VM '$Name' is powered off, starting..." }
+            & VBoxManage startvm $Name --type headless
+        } elseif ($vmState -eq "running") {
+            if (-not $Silent) { Write-Log "VM '$Name' already exists and is running, skipping..." }
+        } else {
+            if (-not $Silent) { Write-Log "VM '$Name' already exists (state: $vmState), skipping..." }
+        }
+        # Existing VM, not created this run - don't add to rollback list
+        return $true
+    }
     
-    $script:CreatedVMs += @{ Name = $Name; SshPort = $SshPort; VmIp = $VmIp }
+    # This is a new VM - will be tracked for rollback
+    if ($Silent) {
+        & "$ScriptDir\create-vm.ps1" -Name $Name -SshPort $SshPort -VmIp $VmIp 2>&1 | Out-Null
+    } else {
+        & "$ScriptDir\create-vm.ps1" -Name $Name -SshPort $SshPort -VmIp $VmIp
+    }
+    
+    $success = ($LASTEXITCODE -eq 0)
+    
+    # Track this VM for rollback (whether success or partial failure)
+    $script:VMsCreatedThisRun += @{ Name = $Name; SshPort = $SshPort; VmIp = $VmIp }
+    
+    return $success
+}
+
+# Create VMs in parallel using PowerShell jobs
+function New-VMsParallel {
+    Write-Section "Creating VMs in parallel ($VM_COUNT VMs)"
+    
+    $jobs = @()
+    $vmInfoList = @()
+    
+    # Build VM info list first (uses helper functions from common.ps1)
+    for ($i = 1; $i -le $VM_COUNT; $i++) {
+        $vmInfoList += @{
+            Name = Get-VMName -Index $i
+            SshPort = Get-SSHPort -Index $i
+            VmIp = Get-VMIp -Index $i
+        }
+    }
+    
+    # Start all VM creation jobs in background
+    foreach ($vmInfo in $vmInfoList) {
+        Write-Log "Starting background job for: $($vmInfo.Name)"
+        
+        $job = Start-Job -ScriptBlock {
+            param($ScriptDir, $Name, $SshPort, $VmIp)
+            
+            try {
+                # Check if VM exists
+                $vmCheck = & VBoxManage showvminfo $Name --machinereadable 2>$null
+                if ($LASTEXITCODE -eq 0) {
+                    $stateLine = $vmCheck | Where-Object { $_ -match '^VMState=' }
+                    $vmState = if ($stateLine -match 'VMState="([^"]+)"') { $matches[1] } else { "unknown" }
+                    
+                    if ($vmState -eq "poweroff") {
+                        & VBoxManage startvm $Name --type headless | Out-Null
+                    }
+                    return @{ Success = $true; Name = $Name; Message = "VM already exists"; IsNewVM = $false }
+                }
+                
+                # Create VM
+                & "$ScriptDir\create-vm.ps1" -Name $Name -SshPort $SshPort -VmIp $VmIp 2>&1 | Out-Null
+                
+                if ($LASTEXITCODE -eq 0) {
+                    return @{ Success = $true; Name = $Name; Message = "Created successfully"; IsNewVM = $true }
+                } else {
+                    return @{ Success = $false; Name = $Name; Message = "Creation failed with exit code $LASTEXITCODE"; IsNewVM = $true }
+                }
+            } catch {
+                return @{ Success = $false; Name = $Name; Message = $_.Exception.Message; IsNewVM = $true }
+            }
+        } -ArgumentList $ScriptDir, $vmInfo.Name, $vmInfo.SshPort, $vmInfo.VmIp
+        
+        $jobs += @{
+            Job = $job
+            VmInfo = $vmInfo
+        }
+    }
+    
+    Write-Log "All $VM_COUNT VM creation jobs started, waiting for completion..."
+    Write-Host ""
+    
+    # Wait for all jobs and collect results
+    foreach ($jobInfo in $jobs) {
+        $result = Receive-Job -Job $jobInfo.Job -Wait
+        Remove-Job -Job $jobInfo.Job
+        
+        if ($result.Success) {
+            Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] " -NoNewline
+            Write-Host "✓ $($jobInfo.VmInfo.Name) created successfully" -ForegroundColor Green
+            $script:CreatedVMs += $jobInfo.VmInfo
+            # Track new VMs for rollback
+            if ($result.IsNewVM) {
+                $script:VMsCreatedThisRun += $jobInfo.VmInfo
+            }
+        } else {
+            Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] " -NoNewline
+            Write-Host "✗ $($jobInfo.VmInfo.Name) creation failed: $($result.Message)" -ForegroundColor Red
+            $script:FailedVMs += $jobInfo.VmInfo.Name
+            # Track partially created VM for rollback (check if it exists)
+            $vmCheck = & VBoxManage showvminfo $jobInfo.VmInfo.Name --machinereadable 2>$null
+            if ($LASTEXITCODE -eq 0) {
+                $script:VMsCreatedThisRun += $jobInfo.VmInfo
+            }
+        }
+    }
+    
+    Write-Host ""
+    if ($script:FailedVMs.Count -gt 0) {
+        Write-LogError "Some VMs failed to create: $($script:FailedVMs -join ', ')"
+        Write-Log "Successfully created: $($script:CreatedVMs.Count)/$VM_COUNT VMs"
+    } else {
+        Write-Log "All $VM_COUNT VMs created successfully!"
+    }
+}
+
+# Create VMs sequentially (original behavior) - uses helper functions from common.ps1
+function New-VMsSequential {
+    for ($i = 1; $i -le $VM_COUNT; $i++) {
+        $name = Get-VMName -Index $i
+        $sshPort = Get-SSHPort -Index $i
+        $vmIp = Get-VMIp -Index $i
+        
+        New-SingleVM -Name $name -SshPort $sshPort -VmIp $vmIp
+        $script:CreatedVMs += @{ Name = $name; SshPort = $sshPort; VmIp = $vmIp }
+    }
 }
 
 function Wait-AllVMsReady {
@@ -160,29 +369,67 @@ function Start-Main {
     Write-Log "  Memory per VM:       ${VM_MEMORY_MB}MB"
     Write-Log "  Internal Network:    $VM_INTERNAL_NET ($VM_INTERNAL_IP_PREFIX.0/24)"
     Write-Log "  SSH Port Start:      $VM_SSH_PORT_START"
+    Write-Log "  Parallel Creation:   $PARALLEL_VM_CREATION"
     
-    # Ensure base image exists
-    Confirm-BaseImage
+    $creationFailed = $false
     
-    # Create VMs
-    for ($i = 1; $i -le $VM_COUNT; $i++) {
-        $name = "$VM_NAME_PREFIX-$i"
-        $sshPort = $VM_SSH_PORT_START + $i - 1
-        $vmIp = "$VM_INTERNAL_IP_PREFIX.$($i + 10)"
+    try {
+        # Check disk space before proceeding
+        if (-not (Test-DiskSpace)) {
+            throw "Insufficient disk space"
+        }
         
-        New-SingleVM -Name $name -SshPort $sshPort -VmIp $vmIp
+        # Ensure base image exists
+        Confirm-BaseImage
+        
+        # Create VMs (parallel or sequential based on config)
+        if ($PARALLEL_VM_CREATION) {
+            New-VMsParallel
+        } else {
+            New-VMsSequential
+        }
+        
+        # Check for failures
+        if ($script:FailedVMs.Count -gt 0) {
+            $creationFailed = $true
+            throw "VM creation failed: $($script:FailedVMs.Count) VM(s) failed"
+        }
+        
+        # Wait for SSH
+        if ($script:CreatedVMs.Count -gt 0) {
+            $sshReady = Wait-AllVMsReady
+            if (-not $sshReady) {
+                $creationFailed = $true
+                throw "SSH connectivity check failed"
+            }
+        }
+        
+        # Print summary
+        Write-Summary
+        
+        Write-Section "VM creation complete!"
+        
+        # Clear rollback list on success - VMs should persist
+        $script:VMsCreatedThisRun = @()
     }
-    
-    # Wait for SSH
-    if ($script:CreatedVMs.Count -gt 0) {
-        Wait-AllVMsReady
+    catch {
+        Write-LogError "VM creation failed: $_"
+        $creationFailed = $true
+        throw
     }
-    
-    # Print summary
-    Write-Summary
-    
-    Write-Section "VM creation complete!"
+    finally {
+        # Only rollback if creation failed
+        if ($creationFailed -and $script:VMsCreatedThisRun.Count -gt 0) {
+            Invoke-Rollback
+        }
+    }
 }
 
-# Run main
-Start-Main
+# Run main with error handling
+try {
+    Start-Main
+}
+catch {
+    Write-LogError "Fatal error: $_"
+    exit 1
+}

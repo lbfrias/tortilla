@@ -29,16 +29,22 @@
   
   /* Accent & Interactive (defaults - overridden by branding.ts) */
   --color-accent: #0891B2;
+  --color-accent-rgb: 8, 145, 178;
   --color-accent-hover: #0E7490;
   --color-secondary: #8B5CF6;
+  --color-secondary-rgb: 139, 92, 246;
   
   /* Semantic Colors (defaults - can be customized via branding) */
   --color-info: #89D6FD;
+  --color-info-rgb: 137, 214, 253;
   --color-success: #65FF39;
+  --color-success-rgb: 101, 255, 57;
   --color-success-dark: #1E8700;
   --color-success-light: #CDF4D8;
   --color-warning: #FFE100;
+  --color-warning-rgb: 255, 225, 0;
   --color-error: #CE2323;
+  --color-error-rgb: 206, 35, 35;
   
   /* Text */
   --color-text-primary: #F7F4F1;
@@ -302,7 +308,7 @@ button, [role='button'] {
 }
 
 .btn-secondary:hover {
-  background-color: #6b1ddd;
+  background-color: var(--color-secondary-hover, color-mix(in srgb, var(--color-secondary) 85%, black));
   transform: translateY(-1px);
 }
 
@@ -314,7 +320,7 @@ button, [role='button'] {
 }
 
 .btn-outline:hover {
-  background-color: rgba(8, 145, 178, 0.1);
+  background-color: rgba(var(--color-accent-rgb), 0.1);
   box-shadow: var(--shadow-glow-sm);
 }
 
@@ -354,7 +360,7 @@ input, textarea, select {
 input:focus, textarea:focus, select:focus {
   outline: none;
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.1);
+  box-shadow: 0 0 0 3px rgba(var(--color-accent-rgb), 0.1);
   background-color: var(--color-bg-tertiary);
 }
 
@@ -424,32 +430,32 @@ input::placeholder {
 }
 
 .badge-primary {
-  background-color: rgba(8, 145, 178, 0.2);
+  background-color: rgba(var(--color-accent-rgb), 0.2);
   color: var(--color-accent);
 }
 
 .badge-secondary {
-  background-color: rgba(139, 92, 246, 0.2);
+  background-color: rgba(var(--color-secondary-rgb), 0.2);
   color: var(--color-secondary);
 }
 
 .badge-success {
-  background-color: rgba(34, 197, 94, 0.2);
+  background-color: rgba(var(--color-success-rgb), 0.2);
   color: var(--color-success);
 }
 
 .badge-error {
-  background-color: rgba(212, 1, 153, 0.2);
+  background-color: rgba(var(--color-error-rgb), 0.2);
   color: var(--color-error);
 }
 
 .badge-warning {
-  background-color: rgba(255, 225, 0, 0.2);
+  background-color: rgba(var(--color-warning-rgb), 0.2);
   color: var(--color-warning);
 }
 
 .badge-info {
-  background-color: rgba(137, 214, 253, 0.2);
+  background-color: rgba(var(--color-info-rgb), 0.2);
   color: var(--color-info);
 }
 
@@ -468,25 +474,25 @@ input::placeholder {
 }
 
 .alert-info {
-  background-color: rgba(137, 214, 253, 0.1);
+  background-color: rgba(var(--color-info-rgb), 0.1);
   border-color: var(--color-info);
   color: var(--color-text-primary);
 }
 
 .alert-success {
-  background-color: rgba(34, 197, 94, 0.1);
+  background-color: rgba(var(--color-success-rgb), 0.1);
   border-color: var(--color-success);
   color: var(--color-text-primary);
 }
 
 .alert-warning {
-  background-color: rgba(255, 225, 0, 0.1);
+  background-color: rgba(var(--color-warning-rgb), 0.1);
   border-color: var(--color-warning);
   color: var(--color-text-primary);
 }
 
 .alert-error {
-  background-color: rgba(212, 1, 153, 0.1);
+  background-color: rgba(var(--color-error-rgb), 0.1);
   border-color: var(--color-error);
   color: var(--color-text-primary);
 }

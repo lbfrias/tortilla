@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-// @ts-ignore
 import Guacamole from 'guacamole-common-js';
+import {
+  TERMINAL_SCALE,
+  TERMINAL_DEFAULT_WIDTH,
+  TERMINAL_RESIZE_DEBOUNCE_MS,
+} from '../constants';
 
 interface TerminalProps {
   connectionId: string;
@@ -14,7 +18,7 @@ interface ContextMenu {
 
 export function Terminal({ connectionId, token }: TerminalProps) {
   const displayRef = useRef<HTMLDivElement>(null);
-  const clientRef = useRef<any>(null);
+  const clientRef = useRef<Guacamole.Client | null>(null);
   const displayElementRef = useRef<HTMLElement | null>(null);
   const [status, setStatus] = useState<string>('Connecting...');
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +79,10 @@ export function Terminal({ connectionId, token }: TerminalProps) {
     // Calculate scale based on devicePixelRatio
     // Calibrated from: dpr=1 → 0.75, dpr=2 → 0.4
     const dpr = window.devicePixelRatio || 1;
-    const SCALE = Math.min(0.9, Math.max(0.3, 1.1 - 0.35 * dpr));
+    const SCALE = Math.min(
+      TERMINAL_SCALE.MAX,
+      Math.max(TERMINAL_SCALE.MIN, TERMINAL_SCALE.BASE - TERMINAL_SCALE.DPR_FACTOR * dpr)
+    );
     
     client.onstatechange = (state: number) => {
       switch (state) {
@@ -101,13 +108,13 @@ export function Terminal({ connectionId, token }: TerminalProps) {
           break;
       }
     };
-    client.onerror = (error: any) => {
+    client.onerror = (error: Guacamole.Status) => {
       setError(`Error: ${error.message || 'Connection failed'}`);
       setStatus('Error');
     };
     
     // Store terminal clipboard content from selections
-    client.onclipboard = (stream: any, mimetype: string) => {
+    client.onclipboard = (stream: Guacamole.InputStream, mimetype: string) => {
       if (mimetype === 'text/plain') {
         const reader = new Guacamole.StringReader(stream);
         let content = '';
@@ -149,7 +156,7 @@ export function Terminal({ connectionId, token }: TerminalProps) {
     mouse.onmousedown =
       mouse.onmouseup =
       mouse.onmousemove =
-        (mouseState: any) => {
+        (mouseState: Guacamole.Mouse.State) => {
           // Ignore right-click (button 2)
           if (mouseState.right) return;
           
@@ -172,7 +179,7 @@ export function Terminal({ connectionId, token }: TerminalProps) {
         const width = Math.floor(displayRef.current.clientWidth / SCALE);
         const height = Math.floor(displayRef.current.clientHeight / SCALE);
         client.sendSize(width, height);
-      }, 100);
+      }, TERMINAL_RESIZE_DEBOUNCE_MS);
     };
     
     const resizeObserver = new ResizeObserver(() => {
@@ -186,8 +193,8 @@ export function Terminal({ connectionId, token }: TerminalProps) {
       GUAC_DATA_SOURCE: 'postgresql',
       GUAC_ID: connectionId,
       GUAC_TYPE: 'c',
-      GUAC_WIDTH: String(Math.floor((displayRef.current.clientWidth || 1024) / SCALE)),
-      GUAC_HEIGHT: String(Math.floor((displayRef.current.clientHeight || 768) / SCALE)),
+      GUAC_WIDTH: String(Math.floor((displayRef.current.clientWidth || TERMINAL_DEFAULT_WIDTH) / SCALE)),
+      GUAC_HEIGHT: String(Math.floor((displayRef.current.clientHeight || TERMINAL_DEFAULT_WIDTH * 0.75) / SCALE)),
       GUAC_DPI: String(window.devicePixelRatio * 96),
     });
     client.connect(connectionParams.toString());
