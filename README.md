@@ -12,6 +12,10 @@ A browser-based lab environment for interactive training and exercises, featurin
 - **Customizable Branding** — Colors, logos, and fonts configurable via environment variables
 - **Light/Dark Mode** — Theme toggle with localStorage persistence
 - **Session Persistence** — Stay logged in across page refreshes (1-hour token expiry)
+- **Pre-flight Checks** — Validates Docker, VirtualBox, and port availability before startup
+- **Health Checks** — All services include health checks with proper dependency ordering
+- **Error Boundaries** — Graceful error handling with loading states in the frontend
+- **Accessibility** — ARIA labels, keyboard navigation, and screen reader support
 
 ### Screenshots
 
@@ -26,43 +30,23 @@ A browser-based lab environment for interactive training and exercises, featurin
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                              Browser (User)                                 │
-│  ┌─────────────────────────────────────────────────────────────────────┐    │
-│  │                    React Frontend (:3000)                           │    │
-│  │  ┌─────────────────────┐    ┌─────────────────────────────────┐     │    │
-│  │  │     Lab Panel       │    │         Terminal                │     │    │
-│  │  │  - Instructions     │    │   (Guacamole Client)            │     │    │
-│  │  │  - Task Navigation  │    │   - SSH via WebSocket           │     │    │
-│  │  │  - Validation       │    │   - Right-click menu            │     │    │
-│  │  └─────────────────────┘    └─────────────────────────────────┘     │    │
-│  └─────────────────────────────────────────────────────────────────────┘    │
-└─────────────────────────────────────────────────────────────────────────────┘
-                                    │
-                    ┌───────────────┼───────────────┐
-                    │               │               │
-                    ▼               ▼               ▼
-┌──────────────────────┐  ┌─────────────────┐  ┌────────────────────┐
-│   Guacamole (:8080)  │  │     guacd       │  │  Validation API    │
-│   - REST API         │◄─┤   (Protocol)    │  │  (Vite Middleware) │
-│   - WebSocket Tunnel │  │   - SSH proxy   │  │  - SSH to test-ssh │
-│   - Authentication   │  │   - RDP proxy   │  │  - Command exec    │
-└──────────┬───────────┘  └────────┬────────┘  └─────────┬──────────┘
-           │                       │                     │
-           ▼                       │                     │
-┌──────────────────────┐           │                     │
-│  PostgreSQL (:5432)  │           │                     │
-│  - User accounts     │           │                     │
-│  - Connections       │           ▼                     ▼
-│  - Permissions       │  ┌───────────────────────────────────────────┐
-└──────────────────────┘  │           test-ssh (:22)                  │
-                          │   - Alpine Linux                          │
-                          │   - User: configurable (default: student) │
-                          │   - Lab practice environment              │
-                          └───────────────────────────────────────────┘
+Browser ──► React Frontend (:3000) ──┬──► Guacamole (:8080) ──► guacd ──► SSH Target
+                                     │
+                                     └──► /api/validate ──────────────► SSH Target
+                                                │
+                                           PostgreSQL (:5432)
 ```
 
-> **Note:** By default, Tortilla connects to a container-based SSH target (`test-ssh`). For multi-node environments (e.g., Kubernetes labs), see [targets/README.md](targets/README.md) for VM setup.
+| Service | Purpose |
+|---------|---------|
+| **frontend** | React app with lab instructions + terminal |
+| **guacamole** | WebSocket tunnel + REST API for SSH |
+| **guacd** | Protocol proxy (SSH, RDP, VNC) |
+| **postgres** | User accounts + connections |
+| **test-ssh** | SSH target container (or VMs) |
+
+> **Note:** For detailed architecture with data flows and diagrams, see [ARCHITECTURE.md](ARCHITECTURE.md).
+> For multi-node VM setup, see [targets/README.md](targets/README.md).
 
 ---
 
@@ -103,6 +87,8 @@ On Windows: `.\run.ps1 up`
 | `dev` | Start in development mode (hot reload) |
 | `test` | Run frontend tests |
 | `clean` | Stop services and remove volumes |
+| `--dry-run` | Show what would be done without executing |
+| `--verbose` | Enable verbose output (or set `DEBUG=1`) |
 
 Run `./run.sh help` for all available commands.
 
@@ -136,8 +122,11 @@ tortilla/
 
 | Guide | Description |
 |-------|-------------|
-| [Frontend Development](./frontend/README.md) | Components, state management, styling, validation API |
+| [Frontend Development](./frontend/README.md) | Components, state management, styling |
 | [Lab Packs](./labs/README.md) | Creating and configuring lab exercises |
+| [Lab Authoring Guide](./docs/LAB_AUTHORING.md) | In-depth guide for writing lab content |
+| [Validation API](./docs/API.md) | REST API for task validation |
+| [Architecture](./ARCHITECTURE.md) | System architecture and component design |
 | [Branding](./branding/README.md) | Custom logos, colors, fonts |
 | [Targets](./targets/README.md) | SSH backends (container vs VM) |
 | [AGENTS.md](./AGENTS.md) | Technical reference for AI agents |
@@ -183,6 +172,7 @@ frontend:
 | **Typography** | | |
 | `VITE_FONT_DISPLAY` | Heading font name | (system fonts) |
 | `VITE_FONT_BODY` | Body text font name | (system fonts) |
+| `VITE_FONT_MONO` | Monospace font for code/terminal | (system fonts) |
 | `VITE_CUSTOM_CSS` | URL to custom CSS | (none) |
 
 After changing configuration:
@@ -198,8 +188,16 @@ docker compose up -d --force-recreate frontend
 | `VM_MEMORY_MB` | `2048` | Memory per VM |
 | `VM_CPUS` | `2` | CPUs per VM |
 | `VM_DISK_SIZE_MB` | `10240` | Disk size per VM |
+| `PARALLEL_VM_CREATION` | `false` | Create VMs in parallel (faster but higher resource usage) |
+| `SSH_TIMEOUT_SECONDS` | `300` | Timeout for SSH availability checks |
+| `SSH_RETRY_INTERVAL` | `5` | Seconds between SSH retry attempts |
 
 Example: `VM_COUNT=5 VM_MEMORY_MB=4096 ./run.sh vm-up`
+
+For faster VM creation on powerful machines:
+```bash
+PARALLEL_VM_CREATION=true VM_COUNT=3 ./run.sh vm-up
+```
 
 ### SSH Target Credentials
 
@@ -271,11 +269,65 @@ Changes to files in `frontend/src/` will automatically trigger a browser refresh
 
 ## Troubleshooting
 
-### Guacamole Connection Issues
+### Container Won't Start
 
-1. Ensure all services are running: `docker compose ps`
-2. Check Guacamole logs: `docker compose logs guacamole`
-3. Reset the database if SSH connection is missing:
+**Symptoms:** Services fail to start, exit immediately, or show errors.
+
+1. **Check Docker is running:**
+   ```bash
+   docker info
+   ```
+
+2. **Check for port conflicts:**
+   ```bash
+   # Check if ports are already in use
+   lsof -i :3000    # Frontend
+   lsof -i :8080    # Guacamole
+   ```
+
+3. **View startup errors:**
+   ```bash
+   docker compose ps -a          # See all container states
+   docker compose logs postgres  # Check database init
+   docker compose logs guacamole # Check Guacamole startup
+   ```
+
+4. **Reset and rebuild:**
+   ```bash
+   docker compose down -v        # Remove containers and volumes
+   docker compose up -d --build  # Rebuild and start fresh
+   ```
+
+### Terminal Not Connecting
+
+**Symptoms:** Terminal shows "Connecting..." forever, WebSocket errors in console, or blank terminal.
+
+1. **Verify all services are healthy:**
+   ```bash
+   docker compose ps
+   # All services should show "healthy" status
+   ```
+
+2. **Check Guacamole token issues:**
+   ```bash
+   # Test Guacamole API directly
+   curl -s http://localhost:8080/guacamole/api/tokens \
+     -d "username=student&password=student"
+   ```
+
+3. **Check guacd (protocol proxy) is running:**
+   ```bash
+   docker compose logs guacd
+   docker compose exec guacd nc -z localhost 4822 && echo "guacd OK"
+   ```
+
+4. **Verify SSH connection exists in database:**
+   ```bash
+   docker compose exec postgres psql -U guacamole_user -d guacamole_db \
+     -c "SELECT connection_name FROM guacamole_connection;"
+   ```
+
+5. **Reset database to recreate default connection:**
    ```bash
    docker compose down -v
    docker compose up -d
@@ -283,15 +335,160 @@ Changes to files in `frontend/src/` will automatically trigger a browser refresh
 
 ### Validation Not Working
 
-1. Check test-ssh is running: `docker compose exec test-ssh whoami`
-2. Verify SSH connectivity: The validation API connects to `test-ssh:22`
-3. Check browser console for API errors
+**Symptoms:** "Validate" button fails, shows errors, or always returns incorrect results.
 
-### Frontend Not Loading
+1. **Check test-ssh container is running:**
+   ```bash
+   docker compose exec test-ssh whoami  # Should return "root"
+   docker compose exec test-ssh su - student -c "whoami"  # Should return "student"
+   ```
 
-1. Check Vite is running: `docker compose logs frontend`
-2. Ensure port 3000 is available
-3. Try restarting: `docker compose up -d --force-recreate frontend`
+2. **Test SSH connectivity from validation API perspective:**
+   ```bash
+   # Frontend uses ssh2 to connect to test-ssh:22
+   docker compose exec frontend nc -z test-ssh 22 && echo "SSH reachable"
+   ```
+
+3. **Check validation API logs:**
+   ```bash
+   docker compose logs frontend | grep -i "validation\|ssh\|error"
+   ```
+
+4. **Verify lab has real validation enabled:**
+   - Check that `useRealValidation: true` is set in the lab definition
+   - Labs with `useRealValidation: false` use mock validation (70% pass rate)
+
+5. **Test validation command manually:**
+   ```bash
+   docker compose exec test-ssh su - student -c "your-validation-command"
+   ```
+
+### VM Mode Issues
+
+**Symptoms:** VMs don't create, can't connect to VM terminals, or port conflicts.
+
+1. **Verify VirtualBox is installed and working:**
+   ```bash
+   VBoxManage --version
+   VBoxManage list vms
+   ```
+
+2. **Check VM status:**
+   ```bash
+   ./run.sh vm-status
+   ```
+
+3. **Check for SSH port conflicts:**
+   ```bash
+   # Default VM SSH ports start at 2210
+   lsof -i :2210
+   lsof -i :2211
+   lsof -i :2212
+   ```
+
+4. **Test SSH to VM directly:**
+   ```bash
+   ./run.sh vm-ssh 1  # Connect to first VM
+   # Or manually:
+   ssh -p 2210 student@localhost -o StrictHostKeyChecking=no
+   ```
+
+5. **Check cloud-init completed on VM:**
+   ```bash
+   ./run.sh vm-ssh 1
+   sudo cat /var/log/cloud-init-output.log
+   ```
+
+6. **Clean up and recreate VMs:**
+   ```bash
+   ./run.sh vm-clean   # Destroys VMs and removes volumes
+   ./run.sh vm-up      # Creates fresh VMs
+   ```
+
+### Branding Not Applying
+
+**Symptoms:** Custom colors, logos, or fonts don't appear after configuration changes.
+
+1. **Verify environment variables are set:**
+   ```bash
+   docker compose exec frontend printenv | grep VITE_
+   ```
+
+2. **Restart frontend to apply env var changes:**
+   ```bash
+   docker compose up -d --force-recreate frontend
+   ```
+
+3. **Check branding files exist (for branded deployments):**
+   ```bash
+   ./run.sh brand-list
+   ls -la branding/<your-brand>/
+   # Should have: docker-compose.yml, config.env, public/ folder
+   ```
+
+4. **Clear browser cache:** Cached CSS/JS may override new branding. Hard refresh with `Ctrl+Shift+R` or clear browser cache.
+
+5. **Check custom asset paths:**
+   ```bash
+   # If using custom logos, verify they're accessible
+   curl -I http://localhost:3000/images/your-logo.svg
+   ```
+
+### Health Check Failures
+
+**Symptoms:** Containers stuck in "starting" state, dependency errors, or services restarting.
+
+1. **Check which services are unhealthy:**
+   ```bash
+   docker compose ps
+   docker inspect --format='{{.State.Health.Status}}' tortilla-postgres-1
+   ```
+
+2. **PostgreSQL health issues:**
+   ```bash
+   docker compose logs postgres
+   # Common fix: remove corrupted volume
+   docker compose down -v
+   docker compose up -d
+   ```
+
+3. **Guacamole waiting on dependencies:**
+   ```bash
+   # Guacamole requires postgres AND guacd to be healthy
+   docker compose logs guacamole | tail -20
+   docker compose restart guacamole
+   ```
+
+4. **Frontend health check failing:**
+   ```bash
+   docker compose logs frontend
+   # Check if Vite is running
+   docker compose exec frontend wget -qO- http://localhost:3000/
+   ```
+
+5. **Increase health check timeouts (slow machines):**
+   Health checks have `start_period` delays. On slow machines, services may timeout before fully starting. Wait 60+ seconds after `docker compose up -d` before assuming failure.
+
+### General Debug Commands
+
+```bash
+# View all logs
+docker compose logs -f
+
+# View specific service logs
+docker compose logs -f frontend guacamole
+
+# Check resource usage
+docker stats
+
+# Shell into a container
+docker compose exec frontend sh
+docker compose exec test-ssh sh
+
+# Verify network connectivity between services
+docker compose exec frontend ping -c 2 guacamole
+docker compose exec guacamole ping -c 2 test-ssh
+```
 
 ---
 

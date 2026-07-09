@@ -3,32 +3,11 @@
 
 $ErrorActionPreference = "Stop"
 
-# Get script directory and load config
+# Get script directory and load config + common functions
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $VMDir = Split-Path -Parent $ScriptDir
 . "$VMDir\config.ps1"
-
-function Write-Log {
-    param([string]$Message)
-    Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $Message"
-}
-
-function Write-LogError {
-    param([string]$Message)
-    Write-Host "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] ERROR: $Message" -ForegroundColor Red
-}
-
-function Get-HostArchitecture {
-    $arch = $env:PROCESSOR_ARCHITECTURE
-    switch ($arch) {
-        "AMD64" { return "amd64" }
-        "ARM64" { return "arm64" }
-        default {
-            Write-LogError "Unsupported architecture: $arch"
-            exit 1
-        }
-    }
-}
+. "$ScriptDir\common.ps1"
 
 function Start-ImageDownload {
     $arch = Get-HostArchitecture
@@ -67,13 +46,75 @@ function Start-ImageDownload {
         for ($retry = 1; $retry -le $maxRetries; $retry++) {
             Write-Log "Download attempt $retry/$maxRetries..."
             try {
-                # Use BITS for resumable download, fallback to Invoke-WebRequest
-                $ProgressPreference = 'SilentlyContinue'  # Speed up download
-                Invoke-WebRequest -Uri $imageUrl -OutFile $rawFile -UseBasicParsing
+                # Use WebClient with progress reporting for large files
+                $webClient = New-Object System.Net.WebClient
+                $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+                $lastBytes = 0
+                $lastTime = $stopwatch.ElapsedMilliseconds
+                
+                # Register progress event handler
+                $progressHandler = {
+                    param($sender, $e)
+                    $now = $script:stopwatch.ElapsedMilliseconds
+                    $elapsed = $now - $script:lastTime
+                    
+                    # Update speed every 500ms to avoid flicker
+                    if ($elapsed -ge 500 -or $e.ProgressPercentage -eq 100) {
+                        $bytesReceived = $e.BytesReceived
+                        $totalBytes = $e.TotalBytesToReceive
+                        $bytesPerSec = 0
+                        
+                        if ($elapsed -gt 0) {
+                            $bytesDelta = $bytesReceived - $script:lastBytes
+                            $bytesPerSec = ($bytesDelta / $elapsed) * 1000
+                        }
+                        
+                        # Format sizes
+                        $receivedMB = [math]::Round($bytesReceived / 1MB, 1)
+                        $totalMB = [math]::Round($totalBytes / 1MB, 1)
+                        $speedMBs = [math]::Round($bytesPerSec / 1MB, 2)
+                        
+                        # Build progress bar
+                        $percent = $e.ProgressPercentage
+                        $barWidth = 30
+                        $filled = [math]::Floor($barWidth * $percent / 100)
+                        $empty = $barWidth - $filled
+                        $bar = ('=' * $filled) + ('-' * $empty)
+                        
+                        # Write progress on same line
+                        $status = "`r  [$bar] $percent% - $receivedMB/$totalMB MB @ $speedMBs MB/s    "
+                        Write-Host $status -NoNewline
+                        
+                        $script:lastBytes = $bytesReceived
+                        $script:lastTime = $now
+                    }
+                }
+                
+                $webClient.add_DownloadProgressChanged($progressHandler)
+                
+                # Download asynchronously to allow progress events
+                $downloadTask = $webClient.DownloadFileTaskAsync($imageUrl, $rawFile)
+                
+                # Wait for completion
+                while (-not $downloadTask.IsCompleted) {
+                    Start-Sleep -Milliseconds 100
+                }
+                
+                # Check for errors
+                if ($downloadTask.IsFaulted) {
+                    throw $downloadTask.Exception.InnerException
+                }
+                
+                $stopwatch.Stop()
+                $webClient.Dispose()
+                
+                Write-Host ""  # New line after progress
+                $totalTime = [math]::Round($stopwatch.Elapsed.TotalSeconds, 1)
+                Write-Log "Download complete in ${totalTime}s: $rawFile"
                 $success = $true
-                Write-Log "Download complete: $rawFile"
                 break
             } catch {
+                Write-Host ""  # New line if progress was shown
                 Write-Log "Download attempt $retry failed: $_"
                 if (Test-Path $rawFile) { Remove-Item $rawFile -Force }
                 Start-Sleep -Seconds 5

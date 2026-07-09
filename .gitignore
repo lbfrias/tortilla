@@ -24,13 +24,8 @@ npm-debug.log*
 # =============================================================================
 # Frontend public assets (user customizations)
 # =============================================================================
-# Custom assets in frontend/public/ are gitignored to prevent accidental
-# commits of organization-specific logos, fonts, or lab packs.
-#
-# Structure:
-#   frontend/public/images/      <- IGNORED (custom logos)
-#   frontend/public/fonts/       <- IGNORED (custom fonts)
-#   frontend/public/labs/        <- IGNORED (custom lab packs)
+# Frontend public directory (populated at runtime by Docker/branding)
+frontend/public/
 #
 # Mount these via docker-compose volumes for hot reload without rebuild.
 frontend/public/images/
@@ -51,7 +46,7 @@ frontend/public/labs/
 #
 # The pattern below ignores all subdirectories except 'examples/'
 branding/*/
-!branding/examples/
+!branding/sample
 
 # VM target cache (large files)
 targets/vm/cache/

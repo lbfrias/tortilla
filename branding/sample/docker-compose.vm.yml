@@ -1,0 +1,68 @@
+# Tortilla - Sample Branded VM Deployment
+# Uses include + extends to inherit from docker-compose.vm.yml (no test-ssh container)
+# Usage: ./run.sh vm-up --brand sample
+# Frontend: http://localhost:3000
+#
+# Note: This file is for VM-based deployments where VirtualBox VMs replace
+# the test-ssh container. The logo.txt is applied to VMs via cloud-init,
+# not via Docker volumes.
+
+name: tortilla-sample-vm
+
+# Include all services from VM compose file (no test-ssh)
+include:
+  - path: ../../docker-compose.vm.yml
+
+services:
+  # Override frontend with branding environment variables and custom assets
+  # Note: We fully define frontend (no extends) to avoid port array merging
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      # Identity (from config.env or defaults)
+      VITE_APP_NAME: ${APP_NAME:-Sample Lab}
+      VITE_ORG_NAME: ${ORG_NAME:-Sample Organization}
+      # Colors
+      VITE_PRIMARY_COLOR: ${PRIMARY_COLOR:-#9333EA}
+      VITE_PRIMARY_COLOR_HOVER: ${PRIMARY_COLOR_HOVER:-}
+      VITE_SECONDARY_COLOR: ${SECONDARY_COLOR:-}
+      VITE_SUCCESS_COLOR: ${SUCCESS_COLOR:-}
+      VITE_SUCCESS_COLOR_DARK: ${SUCCESS_COLOR_DARK:-}
+      VITE_WARNING_COLOR: ${WARNING_COLOR:-}
+      VITE_ERROR_COLOR: ${ERROR_COLOR:-}
+      VITE_INFO_COLOR: ${INFO_COLOR:-}
+      # Logos
+      VITE_LOGO_URL: ${LOGO_URL:-/images/sample-logo.svg}
+      VITE_LOGO_WHITE_URL: ${LOGO_WHITE_URL:-/images/sample-logo.svg}
+      VITE_FAVICON_URL: ${FAVICON_URL:-}
+      # Typography
+      VITE_FONT_DISPLAY: ${FONT_DISPLAY:-}
+      VITE_FONT_BODY: ${FONT_BODY:-}
+      VITE_FONT_MONO: ${FONT_MONO:-}
+      # Custom CSS (for @font-face)
+      VITE_CUSTOM_CSS: ${CUSTOM_CSS:-}
+      VITE_SHOW_ORG_LOGO: ${SHOW_ORG_LOGO:-}
+      # Labs
+      VITE_LABS_URL: ${LABS_URL:-/labs/examples/linux-basics/labs.yaml}
+    volumes:
+      # Mount source for hot reload
+      - ../../frontend/src:/app/src:ro
+      - ../../frontend/index.html:/app/index.html:ro
+      # Mount public folder base (not read-only, so we can overlay subdirs)
+      - ../../frontend/public:/app/public
+      # Mount custom assets (overlay on top of public)
+      - ../../labs:/app/public/labs:ro
+      - ./public/fonts:/app/public/fonts:ro
+      - ./public/images:/app/public/images:ro
+      - ./public/styles:/app/public/styles:ro
+    depends_on:
+      - guacamole
+
+# Use separate volume to avoid conflicts with base
+volumes:
+  postgres_data_vm:
+    name: tortilla-sample-vm-postgres-data

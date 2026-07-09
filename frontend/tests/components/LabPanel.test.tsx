@@ -88,10 +88,8 @@ describe('LabPanel', () => {
     
     render(<LabPanel {...defaultProps} onTaskChange={onTaskChange} />);
 
-    const dots = screen.getAllByRole('button', { name: /./i }).filter(
-      btn => btn.classList.contains('task-dot')
-    );
-    await user.click(dots[2]); // Click third task dot
+    const tabs = screen.getAllByRole('tab');
+    await user.click(tabs[2]); // Click third task dot
 
     expect(onTaskChange).toHaveBeenCalledWith(2);
   });
@@ -121,29 +119,29 @@ describe('LabPanel', () => {
     render(
       <LabPanel {...defaultProps} onValidate={() => {}} validationState="idle" />
     );
-    expect(screen.getByRole('button', { name: /✓ Validate/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /validate current task/i })).toBeInTheDocument();
   });
 
   it('shows validating state', () => {
     render(
       <LabPanel {...defaultProps} onValidate={() => {}} validationState="validating" />
     );
-    expect(screen.getByRole('button', { name: /validating/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /validating/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /validating.*please wait/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /validating.*please wait/i })).toBeDisabled();
   });
 
   it('shows passed validation state', () => {
     render(
       <LabPanel {...defaultProps} onValidate={() => {}} validationState="passed" />
     );
-    expect(screen.getByRole('button', { name: /✓ Passed/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /validation passed/i })).toBeInTheDocument();
   });
 
   it('shows failed validation state', () => {
     render(
       <LabPanel {...defaultProps} onValidate={() => {}} validationState="failed" />
     );
-    expect(screen.getByRole('button', { name: /✗ Failed/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /validation failed/i })).toBeInTheDocument();
   });
 
   it('calls onValidate when validate button clicked', async () => {

@@ -16,10 +16,10 @@ Set this lab pack in your environment:
 # docker-compose.yml
 frontend:
   environment:
-    VITE_LABS_URL: /labs/linux-basics/labs.json
+    VITE_LABS_URL: /labs/linux-basics/labs.yaml
 ```
 
-Or copy `labs.json` to `frontend/public/labs/linux-basics/`.
+Or copy `labs.yaml` to `frontend/public/labs/linux-basics/`.
 
 ## Target Compatibility
 

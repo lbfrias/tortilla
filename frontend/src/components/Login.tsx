@@ -17,11 +17,11 @@ export function Login({ onLogin, error, loading }: LoginProps) {
   };
 
   return (
-    <div className="login-container">
+    <div className="login-container" role="main" aria-label="Login page">
       <div className="login-box">
-        <div className="login-logo">
+        <div className="login-logo" aria-hidden="true">
           {branding.logoUrl ? (
-            <img src={branding.logoUrl} alt={branding.appName} />
+            <img src={branding.logoUrl} alt="" />
           ) : (
             <span className="login-logo-emoji">🌮</span>
           )}
@@ -29,7 +29,7 @@ export function Login({ onLogin, error, loading }: LoginProps) {
         <h1>{branding.appName}</h1>
         <p className="login-subtitle">Sign in to access your lab</p>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} aria-label="Login form">
           <div className="form-group">
             <label htmlFor="username">Username</label>
             <input
@@ -41,6 +41,8 @@ export function Login({ onLogin, error, loading }: LoginProps) {
               disabled={loading}
               autoFocus
               required
+              aria-required="true"
+              aria-describedby={error ? 'login-error' : undefined}
             />
           </div>
 
@@ -54,12 +56,28 @@ export function Login({ onLogin, error, loading }: LoginProps) {
               placeholder="Enter password"
               disabled={loading}
               required
+              aria-required="true"
+              aria-describedby={error ? 'login-error' : undefined}
             />
           </div>
 
-          {error && <div className="login-error">{error}</div>}
+          {error && (
+            <div 
+              id="login-error" 
+              className="login-error" 
+              role="alert" 
+              aria-live="assertive"
+            >
+              {error}
+            </div>
+          )}
 
-          <button type="submit" disabled={loading || !username || !password}>
+          <button 
+            type="submit" 
+            disabled={loading || !username || !password}
+            aria-busy={loading}
+            aria-label={loading ? 'Signing in, please wait' : 'Sign in to your account'}
+          >
             {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>

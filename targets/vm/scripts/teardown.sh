@@ -3,20 +3,24 @@
 # Tear down all Tortilla lab VMs and clean up resources
 # Usage: teardown.sh [--keep-images] [--remove-network]
 #
+# Note: This script uses only bash 3.2+ compatible syntax for macOS compatibility.
+#       Avoid associative arrays (declare -A) which require bash 4+.
+#
 set -euo pipefail
 
-# Get script directory and source config
+# Get script directory and source config + common functions
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VM_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 source "${VM_DIR}/config.sh"
+source "${SCRIPT_DIR}/common.sh"
 
 # Defaults
 KEEP_IMAGES=false
 REMOVE_NETWORK=false
 
 # Track what was cleaned up for summary
-declare -a DELETED_VMS=()
-declare -a SKIPPED_VMS=()
+DELETED_VMS=()
+SKIPPED_VMS=()
 CLEANED_OUTPUT=false
 CLEANED_CACHE=false
 REMOVED_NETWORK=""
@@ -50,29 +54,6 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
-
-# Logging with timestamps
-log() {
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"
-}
-
-log_error() {
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERROR: $*" >&2
-}
-
-log_section() {
-    echo ""
-    echo "=============================================="
-    echo "$*"
-    echo "=============================================="
-    echo ""
-}
-
-# Check if VM exists
-vm_exists() {
-    local vm_name="$1"
-    VBoxManage showvminfo "${vm_name}" &>/dev/null
-}
 
 # Power off VM if running
 poweroff_vm() {
@@ -142,12 +123,12 @@ cleanup_orphaned_media() {
     fi
 }
 
-# Build list of VM names based on config
+# Build list of VM names based on config (uses helper from common.sh)
 build_vm_list() {
     local vm_list=()
     
     for i in $(seq 1 "${VM_COUNT}"); do
-        vm_list+=("${VM_NAME_PREFIX}-${i}")
+        vm_list+=("$(get_vm_name "$i")")
     done
     
     echo "${vm_list[@]}"

@@ -66,7 +66,7 @@ describe('Sidebar', () => {
     
     render(<Sidebar {...defaultProps} onToggle={onToggle} />);
 
-    await user.click(screen.getByRole('button', { name: '×' }));
+    await user.click(screen.getByRole('button', { name: /close module navigation/i }));
 
     expect(onToggle).toHaveBeenCalledTimes(1);
   });

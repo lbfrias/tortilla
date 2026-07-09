@@ -1,0 +1,78 @@
+# Tortilla - Sample Branded Deployment
+# Uses include to inherit services, then overrides frontend and test-ssh
+# Usage: ./run.sh up --brand sample
+# Frontend: http://localhost:3000
+
+name: tortilla-sample
+
+# Include all services from base compose file
+include:
+  - path: ../../docker-compose.yml
+
+services:
+  # Override test-ssh with branding customizations
+  test-ssh:
+    extends:
+      file: ../../docker-compose.yml
+      service: test-ssh
+    build:
+      context: ../../targets/container
+      dockerfile: Dockerfile
+      args:
+        SSH_USER: ${SSH_USER:-student}
+        SSH_PASSWORD: ${SSH_PASSWORD:-student}
+        WELCOME_MESSAGE: ${WELCOME_MESSAGE:-Welcome to Sample Lab!}
+    hostname: sample-lab
+    volumes:
+      - ./logo.txt:/etc/fastfetch-logo.txt:ro
+
+  # Override frontend with branding environment variables
+  # Note: We fully define frontend (no extends) to avoid port array merging
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      # Identity (from config.env or defaults)
+      VITE_APP_NAME: ${APP_NAME:-Sample Lab}
+      VITE_ORG_NAME: ${ORG_NAME:-Sample Organization}
+      # Colors
+      VITE_PRIMARY_COLOR: ${PRIMARY_COLOR:-#9333EA}
+      VITE_PRIMARY_COLOR_HOVER: ${PRIMARY_COLOR_HOVER:-}
+      VITE_SECONDARY_COLOR: ${SECONDARY_COLOR:-}
+      VITE_SUCCESS_COLOR: ${SUCCESS_COLOR:-}
+      VITE_SUCCESS_COLOR_DARK: ${SUCCESS_COLOR_DARK:-}
+      VITE_WARNING_COLOR: ${WARNING_COLOR:-}
+      VITE_ERROR_COLOR: ${ERROR_COLOR:-}
+      VITE_INFO_COLOR: ${INFO_COLOR:-}
+      # Logos
+      VITE_LOGO_URL: ${LOGO_URL:-/images/sample-logo.svg}
+      VITE_LOGO_WHITE_URL: ${LOGO_WHITE_URL:-/images/sample-logo.svg}
+      VITE_FAVICON_URL: ${FAVICON_URL:-}
+      # Typography
+      VITE_FONT_DISPLAY: ${FONT_DISPLAY:-}
+      VITE_FONT_BODY: ${FONT_BODY:-}
+      VITE_FONT_MONO: ${FONT_MONO:-}
+      # Custom CSS (for @font-face)
+      VITE_CUSTOM_CSS: ${CUSTOM_CSS:-}
+      VITE_SHOW_ORG_LOGO: ${SHOW_ORG_LOGO:-}
+      # Labs
+      VITE_LABS_URL: ${LABS_URL:-/labs/examples/linux-basics/labs.yaml}
+    volumes:
+      # Mount source for hot reload
+      - ../../frontend/src:/app/src:ro
+      - ../../frontend/index.html:/app/index.html:ro
+      # Mount custom assets
+      - ../../labs:/app/public/labs:ro
+      - ./public/fonts:/app/public/fonts:ro
+      - ./public/images:/app/public/images:ro
+      - ./public/styles:/app/public/styles:ro
+    depends_on:
+      - guacamole
+
+# Use separate volume to avoid conflicts with base
+volumes:
+  postgres_data:
+    name: tortilla-sample-postgres-data

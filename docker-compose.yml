@@ -25,6 +25,11 @@ services:
     image: guacamole/guacd:1.5.5
     platform: linux/amd64
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 4822 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   guacamole:
     image: guacamole/guacamole:1.5.5
@@ -39,11 +44,17 @@ services:
       POSTGRESQL_PASSWORD: guacamole_pass
       GUACD_HOSTNAME: guacd
       GUACD_PORT: 4822
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/guacamole/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     depends_on:
       postgres:
         condition: service_healthy
       guacd:
-        condition: service_started
+        condition: service_healthy
 
   test-ssh:
     build:
@@ -54,6 +65,12 @@ services:
         SSH_PASSWORD: ${SSH_PASSWORD:-student}
     restart: unless-stopped
     hostname: test-server
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 22 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
 
   frontend:
     build:
@@ -88,12 +105,23 @@ services:
       VITE_SHOW_ORG_LOGO: ""
       # Labs
       VITE_LABS_URL: ""
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     volumes:
       # Mount source for hot reload
       - ./frontend/src:/app/src:ro
       - ./frontend/index.html:/app/index.html:ro
     depends_on:
-      - guacamole
+      postgres:
+        condition: service_healthy
+      guacamole:
+        condition: service_healthy
+      test-ssh:
+        condition: service_healthy
 
 volumes:
   postgres_data:

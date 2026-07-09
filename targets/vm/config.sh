@@ -4,6 +4,10 @@
 # VM Topology (configurable)
 VM_COUNT=${VM_COUNT:-3}
 
+# Parallel VM creation (default: false for safety - resource intensive)
+# Set to "true" to create VMs concurrently for faster setup with 5+ VMs
+PARALLEL_VM_CREATION=${PARALLEL_VM_CREATION:-false}
+
 # VM Resources
 VM_CPUS=${VM_CPUS:-2}
 VM_MEMORY_MB=${VM_MEMORY_MB:-2048}
@@ -33,6 +37,10 @@ OUTPUT_DIR="${OUTPUT_DIR:-${TORTILLA_HOME}/vm/output}"
 # SSH credentials for student user (configurable via env vars)
 SSH_USER="${SSH_USER:-student}"
 SSH_PASSWORD="${SSH_PASSWORD:-student}"
+
+# SSH Wait Timeouts
+SSH_TIMEOUT_SECONDS=${SSH_TIMEOUT_SECONDS:-300}      # Max wait time for SSH (5 minutes)
+SSH_RETRY_INTERVAL=${SSH_RETRY_INTERVAL:-5}          # Seconds between retry attempts
 
 # Branding (override in your fork)
 WELCOME_MESSAGE="${WELCOME_MESSAGE:-Welcome to Tortilla - The Ultimate Learning Shell}"
