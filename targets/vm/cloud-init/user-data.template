@@ -4,11 +4,11 @@ hostname: {{HOSTNAME}}
 ssh_pwauth: true
 
 users:
-  - name: student
+  - name: {{SSH_USER}}
     sudo: ALL=(ALL) NOPASSWD:ALL
     shell: /bin/bash
     lock_passwd: false
-    plain_text_passwd: student
+    plain_text_passwd: {{SSH_PASSWORD}}
     ssh_authorized_keys:
       - {{SSH_PUBLIC_KEY}}
 

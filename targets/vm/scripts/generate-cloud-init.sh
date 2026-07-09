@@ -66,8 +66,8 @@ trap "rm -rf '$WORK_DIR'" EXIT
 
 echo "Generating cloud-init configuration for ${HOSTNAME}..."
 
-# Generate password hash for "student"
-PASSWORD_HASH=$(openssl passwd -6 -salt "$(openssl rand -base64 8)" "student")
+# Generate password hash for SSH user
+PASSWORD_HASH=$(openssl passwd -6 -salt "$(openssl rand -base64 8)" "${SSH_PASSWORD}")
 
 # Generate instance ID (unique per VM)
 INSTANCE_ID="${HOSTNAME}-$(date +%Y%m%d%H%M%S)"
@@ -95,6 +95,8 @@ sed -e "s|{{HOSTNAME}}|${HOSTNAME}|g" \
     -e "s|{{SSH_PUBLIC_KEY}}|${SSH_PUBLIC_KEY}|g" \
     -e "s|{{LOGO_BASE64}}|${LOGO_BASE64}|g" \
     -e "s|{{WELCOME_MESSAGE}}|${WELCOME_MESSAGE}|g" \
+    -e "s|{{SSH_USER}}|${SSH_USER}|g" \
+    -e "s|{{SSH_PASSWORD}}|${SSH_PASSWORD}|g" \
     "${TEMPLATE_DIR}/user-data.template" > "${WORK_DIR}/user-data"
 
 # Process meta-data template
@@ -144,4 +146,4 @@ else
     echo "  IP Address:  DHCP"
 fi
 echo "  Instance ID: ${INSTANCE_ID}"
-echo "  User:        student (password: student)"
+echo "  User:        ${SSH_USER} (password: ${SSH_PASSWORD})"

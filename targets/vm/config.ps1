@@ -25,9 +25,9 @@ $script:IMAGE_URL_ARM64 = "https://cloud.debian.org/images/cloud/trixie/latest/d
 $script:CACHE_DIR = "cache"
 $script:OUTPUT_DIR = "output"
 
-# SSH credentials
-$script:SSH_USER = "student"
-$script:SSH_PASSWORD = "student"
+# SSH credentials (configurable via env vars)
+$script:SSH_USER = if ($env:SSH_USER) { $env:SSH_USER } else { "student" }
+$script:SSH_PASSWORD = if ($env:SSH_PASSWORD) { $env:SSH_PASSWORD } else { "student" }
 
 # Branding
 $script:WELCOME_MESSAGE = if ($env:WELCOME_MESSAGE) { $env:WELCOME_MESSAGE } else { "Welcome to Tortilla - The Ultimate Learning Shell" }

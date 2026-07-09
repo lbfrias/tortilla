@@ -14,37 +14,37 @@ This module creates headless Debian 13 VMs that serve as remote targets for Tort
 ### Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                           Host Machine                                  │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │                          VirtualBox                             │   │
-│  │                                                                  │   │
-│  │   ┌──────────────────┐  ┌──────────────────┐  ┌──────────────┐  │   │
-│  │   │ tortilla-node-1  │  │ tortilla-node-2  │  │tortilla-node-3│ │   │
-│  │   │   Debian 13      │  │   Debian 13      │  │  Debian 13   │  │   │
-│  │   │  2 CPU / 2GB RAM │  │  2 CPU / 2GB RAM │  │ 2 CPU / 2GB  │  │   │
-│  │   │                  │  │                  │  │              │  │   │
-│  │   │ NAT: 2210 → 22   │  │ NAT: 2211 → 22   │  │NAT: 2212→22  │  │   │
-│  │   │ Int: 192.168.100.11  192.168.100.12       192.168.100.13 │  │   │
-│  │   └────────┬─────────┘  └────────┬─────────┘  └──────┬───────┘  │   │
-│  │            │                     │                    │         │   │
-│  │            └──────── Internal Network ────────────────┘         │   │
-│  │                    (tortilla-internal)                          │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                     │                                   │
-│                              Port Forwarding                            │
-│                          (localhost:2210-2212)                          │
-│                                     │                                   │
-│  ┌──────────────────────────────────┼──────────────────────────────┐   │
-│  │             Tortilla (Docker)    │                              │   │
-│  │                                  │                              │   │
-│  │  ┌──────────┐    ┌───────────┐   │    ┌──────────────────────┐  │   │
-│  │  │ Frontend │◄──►│ Guacamole │◄──┴───►│ host.docker.internal │  │   │
-│  │  │  :3000   │    │   :8080   │        │     :2210-2212       │  │   │
-│  │  └──────────┘    └───────────┘        └──────────────────────┘  │   │
-│  └──────────────────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                           Host Machine                                           │
+│                                                                                  │
+│  ┌───────────────────────────────────────────────────────────────────────────┐   │
+│  │                          VirtualBox                                       │   │
+│  │                                                                           │   │
+│  │   ┌────────────────────┐  ┌────────────────────┐  ┌────────────────────┐  │   │
+│  │   │ tortilla-node-1    │  │ tortilla-node-2    │  │ tortilla-node-3    │  │   │
+│  │   │   Debian 13        │  │   Debian 13        │  │   Debian 13        │  │   │
+│  │   │  2 CPU / 2GB RAM   │  │  2 CPU / 2GB RAM   │  │  2 CPU / 2GB RAM   │  │   │
+│  │   │                    │  │                    │  │                    │  │   │
+│  │   │ NAT: 2210 → 22     │  │ NAT: 2211 → 22     │  │ NAT: 2212 → 22     │  │   │
+│  │   │ IP: 192.168.100.11 │  │ IP: 192.168.100.12 │  │ IP: 192.168.100.13 │  │   │
+│  │   └────────┬───────────┘  └────────┬───────────┘  └──────┬─────────────┘  │   │
+│  │            │                       │                     │                │   │
+│  │            └──────── Internal Network ───────────────────┘                │   │
+│  │                    (tortilla-internal)                                    │   │
+│  └───────────────────────────────────────────────────────────────────────────┘   │
+│                                     │                                            │
+│                              Port Forwarding                                     │
+│                          (localhost:2210-2212)                                   │
+│                                     │                                            │
+│  ┌──────────────────────────────────┼──────────────────────────────┐             │
+│  │             Tortilla (Docker)    │                              │             │
+│  │                                  │                              │             │
+│  │  ┌──────────┐    ┌───────────┐   │    ┌──────────────────────┐  │             │
+│  │  │ Frontend │◄──►│ Guacamole │◄──┴───►│ host.docker.internal │  │             │
+│  │  │  :3000   │    │   :8080   │        │     :2210-2212       │  │             │
+│  │  └──────────┘    └───────────┘        └──────────────────────┘  │             │
+│  └─────────────────────────────────────────────────────────────────┘             │
+└──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Network Design
@@ -84,7 +84,7 @@ which hdiutil || which mkisofs  # Check ISO creation
 ./run.sh vm-up        # Download image, create VMs, start Tortilla
 ./run.sh vm-status    # Check VM status
 ./run.sh vm-ssh 1     # SSH into VM 1
-./run.sh vm-destroy   # Clean up everything
+./run.sh vm-clean     # Stop services, remove volumes, destroy VMs
 ```
 
 ### What `vm-up` Does
@@ -101,8 +101,8 @@ which hdiutil || which mkisofs  # Check ISO creation
 Override defaults via environment variables:
 
 ```bash
-# Example: 5 VMs with 4GB RAM each
-VM_COUNT=5 VM_MEMORY_MB=4096 ./run.sh vm-up
+# Example: 5 VMs with custom credentials
+VM_COUNT=5 SSH_USER=admin SSH_PASSWORD=secret ./run.sh vm-up
 ```
 
 ### Environment Variables
@@ -116,6 +116,8 @@ VM_COUNT=5 VM_MEMORY_MB=4096 ./run.sh vm-up
 | `VM_NAME_PREFIX` | `tortilla-<arch>-node` | VM name prefix (arch = amd64/arm64) |
 | `VM_SSH_PORT_START` | `2210` | Starting SSH port |
 | `VM_INTERNAL_IP_PREFIX` | `192.168.100` | Internal network prefix |
+| `SSH_USER` | `student` | Username for VM SSH access |
+| `SSH_PASSWORD` | `student` | Password for VM SSH access |
 | `WELCOME_MESSAGE` | `Welcome to Tortilla...` | Message shown on login |
 | `LOGO_FILE` | *(none)* | Path to ASCII art logo file |
 
@@ -162,12 +164,12 @@ Or use the helper:
 ./run.sh vm-ssh 2   # SSH to VM 2
 ```
 
-**Credentials:** `student` / `student`
+**Credentials:** `student` / `student` (override with `SSH_USER`/`SSH_PASSWORD` env vars)
 
 ### From Browser (Guacamole)
 
 1. Open http://localhost:3000
-2. Login: `guacadmin` / `guacadmin`
+2. Login: `student` / `student`
 3. Select "Tortilla Node 1" (or 2, 3, etc.)
 
 ### VM-to-VM Communication

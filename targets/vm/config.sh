@@ -30,9 +30,9 @@ TORTILLA_HOME="${TORTILLA_HOME:-${HOME}/.tortilla}"
 CACHE_DIR="${CACHE_DIR:-${TORTILLA_HOME}/vm/cache}"
 OUTPUT_DIR="${OUTPUT_DIR:-${TORTILLA_HOME}/vm/output}"
 
-# SSH credentials for student user
-SSH_USER="student"
-SSH_PASSWORD="student"
+# SSH credentials for student user (configurable via env vars)
+SSH_USER="${SSH_USER:-student}"
+SSH_PASSWORD="${SSH_PASSWORD:-student}"
 
 # Branding (override in your fork)
 WELCOME_MESSAGE="${WELCOME_MESSAGE:-Welcome to Tortilla - The Ultimate Learning Shell}"

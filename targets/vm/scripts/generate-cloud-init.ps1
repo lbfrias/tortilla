@@ -32,9 +32,29 @@ New-Item -ItemType Directory -Path $workDir -Force | Out-Null
 
 try {
     # Generate password hash using Python (cross-platform)
-    # Windows doesn't have native crypt, so we use a pre-computed hash for "student"
-    # Hash generated with: python -c "import crypt; print(crypt.crypt('student', crypt.mksalt(crypt.METHOD_SHA512)))"
-    $passwordHash = '$6$rounds=656000$randomsalt$KqJLVMCFvCvGvRx.PvWkZA3Y3qX5VbVIVJqKxJiJCGqLHBJlRJNJOqvVqvV/vFqvFvCvGvRx.PvWkZA3Y3qX5VbVIVJqKxJiJCGqLHBJlRJNJOqvVqvV'
+    # Windows doesn't have native crypt, so we try Python first, fall back to openssl
+    $passwordHash = ""
+    try {
+        $pythonCmd = "import crypt; print(crypt.crypt('$SSH_PASSWORD', crypt.mksalt(crypt.METHOD_SHA512)))"
+        $passwordHash = & python3 -c $pythonCmd 2>$null
+        if (-not $passwordHash) {
+            $passwordHash = & python -c $pythonCmd 2>$null
+        }
+    } catch {}
+    
+    # Fallback: use openssl if available (Git Bash, WSL, etc.)
+    if (-not $passwordHash) {
+        try {
+            $salt = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(8))
+            $passwordHash = & openssl passwd -6 -salt $salt $SSH_PASSWORD 2>$null
+        } catch {}
+    }
+    
+    # Last resort: use a pre-computed hash (only works for default "student" password)
+    if (-not $passwordHash) {
+        Write-Log "WARNING: Could not generate password hash dynamically. Using pre-computed hash."
+        $passwordHash = '$6$rounds=656000$randomsalt$KqJLVMCFvCvGvRx.PvWkZA3Y3qX5VbVIVJqKxJiJCGqLHBJlRJNJOqvVqvV/vFqvFvCvGvRx.PvWkZA3Y3qX5VbVIVJqKxJiJCGqLHBJlRJNJOqvVqvV'
+    }
     
     # Generate instance ID
     $instanceId = "$Hostname-$(Get-Date -Format 'yyyyMMddHHmmss')"
@@ -61,7 +81,9 @@ try {
         -replace '\{\{IP_ADDRESS\}\}', $IpAddress `
         -replace '\{\{SSH_PUBLIC_KEY\}\}', $sshPublicKey `
         -replace '\{\{LOGO_BASE64\}\}', $logoBase64 `
-        -replace '\{\{WELCOME_MESSAGE\}\}', $WELCOME_MESSAGE
+        -replace '\{\{WELCOME_MESSAGE\}\}', $WELCOME_MESSAGE `
+        -replace '\{\{SSH_USER\}\}', $SSH_USER `
+        -replace '\{\{SSH_PASSWORD\}\}', $SSH_PASSWORD
     $userData | Set-Content (Join-Path $workDir "user-data") -NoNewline
     
     # Read and process meta-data template
@@ -169,7 +191,7 @@ try {
         Write-Log "  IP Address:  DHCP"
     }
     Write-Log "  Instance ID: $instanceId"
-    Write-Log "  User:        student (password: student)"
+    Write-Log "  User:        $SSH_USER (password: $SSH_PASSWORD)"
     
 } finally {
     # Cleanup temp directory

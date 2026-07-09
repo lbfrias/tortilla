@@ -3,6 +3,10 @@ FROM alpine:3.21
 # Branding configuration (override with --build-arg)
 ARG WELCOME_MESSAGE="Welcome to Tortilla - The Ultimate Learning Shell"
 
+# SSH user configuration (override with --build-arg)
+ARG SSH_USER=student
+ARG SSH_PASSWORD=student
+
 # Install OpenSSH and useful tools
 RUN apk add --no-cache \
     openssh \
@@ -15,8 +19,8 @@ RUN apk add --no-cache \
     && rm -rf /var/cache/apk/*
 
 # Create test user
-RUN adduser -D -s /bin/bash student \
-    && echo "student:student" | chpasswd
+RUN adduser -D -s /bin/bash ${SSH_USER} \
+    && echo "${SSH_USER}:${SSH_PASSWORD}" | chpasswd
 
 # Configure SSH
 RUN ssh-keygen -A \
@@ -24,10 +28,10 @@ RUN ssh-keygen -A \
     && sed -i 's/#PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config \
     && sed -i 's/#PubkeyAuthentication.*/PubkeyAuthentication yes/' /etc/ssh/sshd_config
 
-# Create SSH directory for student user
-RUN mkdir -p /home/student/.ssh \
-    && chown -R student:student /home/student/.ssh \
-    && chmod 700 /home/student/.ssh
+# Create SSH directory for user
+RUN mkdir -p /home/${SSH_USER}/.ssh \
+    && chown -R ${SSH_USER}:${SSH_USER} /home/${SSH_USER}/.ssh \
+    && chmod 700 /home/${SSH_USER}/.ssh
 
 # Create fastfetch directory
 RUN mkdir -p /etc/fastfetch
@@ -61,11 +65,11 @@ ENTRY
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
 # Add welcome message with fastfetch
-RUN echo 'fastfetch --config /etc/fastfetch/config.jsonc 2>/dev/null' >> /home/student/.profile \
-    && echo 'echo ""' >> /home/student/.profile \
-    && echo "echo \"${WELCOME_MESSAGE}\"" >> /home/student/.profile \
-    && echo 'echo ""' >> /home/student/.profile \
-    && touch /home/student/.hushlogin
+RUN echo 'fastfetch --config /etc/fastfetch/config.jsonc 2>/dev/null' >> /home/${SSH_USER}/.profile \
+    && echo 'echo ""' >> /home/${SSH_USER}/.profile \
+    && echo "echo \"${WELCOME_MESSAGE}\"" >> /home/${SSH_USER}/.profile \
+    && echo 'echo ""' >> /home/${SSH_USER}/.profile \
+    && touch /home/${SSH_USER}/.hushlogin
 
 EXPOSE 22
 
