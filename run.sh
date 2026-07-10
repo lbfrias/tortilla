@@ -506,9 +506,6 @@ cmd_vm_up() {
     info "Registering VMs with Guacamole..."
     run_cmd targets/vm/scripts/register-guacamole-connections.sh "$vm_compose_args"
     
-    info "Restarting Guacamole to pick up new connections..."
-    run_cmd docker compose $vm_compose_args restart guacamole
-    
     if [[ "$DRY_RUN" != true ]]; then
         info "Waiting for services to be ready..."
         sleep 3

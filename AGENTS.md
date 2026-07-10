@@ -717,6 +717,8 @@ docker compose logs -f test-ssh    # SSH container
 
 11. **Bash 3.2 compatibility**: macOS ships with Bash 3.2. VM scripts avoid associative arrays (`declare -A`) and use POSIX-compatible alternatives (indexed arrays, case statements) for portability.
 
+12. **VM registration**: When starting VMs (`vm-up`), connections are registered directly to the database while Guacamole is running. No restart is needed - Guacamole reads connections dynamically. Previous versions had a `docker compose restart guacamole` after registration, which caused a Tomcat classloader bug (`NoClassDefFoundError` for Guice servlet listener) on subsequent runs.
+
 ---
 
 ## File Quick Links
